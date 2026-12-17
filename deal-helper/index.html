@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AH Deal Helper</title>
+<link rel="icon" href="../image-studio/assets/ah-icon.png">
+<link rel="apple-touch-icon" href="../image-studio/assets/ah-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0E0E10;--panel:#17171A;--raise:#202024;--line:#2C2C31;--line2:#3A3A40;--ink:#F4F4F5;--dim:#A1A1A8;--mute:#75757C;--red:#E6232A;--red2:#FF3B41;--ok:#3DD68C}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--red2);outline-offset:2px}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;margin:0}
+header{display:flex;align-items:center;gap:14px;padding:12px max(20px,env(safe-area-inset-left));padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:#0B0B0D;position:sticky;top:0;z-index:10}
+header a.home{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none}
+header img{height:28px}
+header h1{font-size:17px;font-weight:700}
+header .sp{margin-left:auto}
+.icon-btn{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;color:var(--dim);padding:0}
+.icon-btn:hover{color:var(--ink)}
+.icon-btn svg{width:18px;height:18px}
+main{max-width:1180px;margin:0 auto;padding:24px 20px 60px;display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:24px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px}
+.card+.card{margin-top:16px}
+.card h2{font-size:17px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h2 small{font:400 13px Roboto,sans-serif;color:var(--mute)}
+.lbl{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin:12px 0 6px}
+.lbl:first-child{margin-top:0}
+input[type=text],input[type=url],select{width:100%;min-height:46px;border-radius:11px;border:1px solid var(--line);background:var(--bg);padding:8px 12px;font-size:16px}
+input:focus,select:focus{border-color:var(--mute);outline:none}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.trio{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 84px;gap:10px}
+.lbl label span{color:var(--mute);font-size:12px;margin-left:6px}
+.hint{font-size:12.5px;color:var(--mute);margin-top:7px}
+.hint.warn{color:#FFB547}
+.hint.good{color:var(--ok)}
+.big{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}
+.big b{font:800 34px/1.1 Archivo,sans-serif}
+.big span{color:var(--dim)}
+.pill{display:inline-flex;align-items:center;background:var(--red);color:#fff;border-radius:20px;padding:3px 11px;font:700 13px Archivo,sans-serif}
+.out{border:1px solid var(--line);background:var(--bg);border-radius:13px;padding:12px 12px 12px 14px;display:flex;gap:10px;align-items:flex-start;margin-top:10px}
+.out p{margin:0;flex:1;overflow-wrap:anywhere;white-space:pre-wrap}
+.out .meta{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.out .meta.over{color:#FF8A8D}
+.copy{flex:none;border:1px solid var(--line2);background:var(--raise);border-radius:9px;min-height:36px;padding:0 12px;font:600 13px Archivo,sans-serif;display:flex;align-items:center;gap:6px}
+.copy svg{width:15px;height:15px}
+.copy.done{border-color:var(--ok);color:var(--ok)}
+.link{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px}
+.row-btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.primary{border:0;background:var(--red);color:#fff;border-radius:11px;min-height:46px;padding:0 18px;font:700 15px Archivo,sans-serif;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.primary:hover{background:var(--red2)}
+.secondary{border:1px solid var(--line2);background:var(--raise);border-radius:11px;min-height:46px;padding:0 16px;font:600 14px Archivo,sans-serif;display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none}
+.secondary svg,.primary svg{width:18px;height:18px}
+.recent{display:grid;gap:6px}
+.recent button{display:flex;justify-content:space-between;gap:10px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:8px 12px}
+.recent button span{color:var(--mute);font-size:13px;white-space:nowrap}
+.empty{color:var(--mute);font-size:14px}
+details.settings summary{cursor:pointer;color:var(--dim);font-size:14px;list-style:none;display:flex;align-items:center;gap:8px;min-height:32px}
+details.settings summary::-webkit-details-marker{display:none}
+details.settings[open] summary{margin-bottom:6px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:#111;font-weight:500;padding:11px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:calc(100vw - 32px)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:860px){main{grid-template-columns:1fr;padding:16px 14px 50px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../" title="All AH tools"><img src="../image-studio/assets/ah-logo-white.png" alt="Android Headlines"><h1>Deal Helper</h1></a>
+  <span class="sp"></span>
+  <button class="icon-btn" id="reset" title="Start a new deal" aria-label="Start a new deal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+</header>
+
+<main>
+  <div>
+    <section class="card">
+      <h2>The deal</h2>
+      <div class="lbl"><label for="url">Product link</label></div>
+      <input type="url" id="url" placeholder="Paste an Amazon, Best Buy, Walmart… link" autocomplete="off" spellcheck="false">
+      <div class="hint" id="urlhint">Tracking junk is removed and AH's Amazon tag is added.</div>
+
+      <div class="pair">
+        <div><div class="lbl"><label for="brand">Brand</label></div><input type="text" id="brand" placeholder="Samsung"></div>
+        <div><div class="lbl"><label for="model">Product</label></div><input type="text" id="model" placeholder="Galaxy A57"></div>
+      </div>
+      <div class="trio">
+        <div><div class="lbl"><label for="price">Deal price</label></div><input type="text" id="price" inputmode="decimal" placeholder="349.99"></div>
+        <div><div class="lbl"><label for="was">Was</label></div><input type="text" id="was" inputmode="decimal" placeholder="449.99"></div>
+        <div><div class="lbl"><label for="cur">Currency</label></div><select id="cur"><option>$</option><option>£</option><option>€</option></select></div>
+      </div>
+      <div class="pair">
+        <div><div class="lbl"><label for="store">Store</label></div><input type="text" id="store" placeholder="Amazon"></div>
+        <div><div class="lbl"><label for="ends">Ends <span>optional</span></label></div><input type="text" id="ends" placeholder="Sunday"></div>
+      </div>
+      <div class="lbl"><label for="extra">Extra detail <span>optional</span></label></div>
+      <input type="text" id="extra" placeholder="e.g. Clip the $20 coupon on the page">
+    </section>
+
+    <section class="card">
+      <details class="settings" id="settings">
+        <summary><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span id="tagsum">Amazon affiliate tag</span></summary>
+        <div class="lbl"><label for="tag">Amazon tag</label></div>
+        <input type="text" id="tag" placeholder="e.g. yourtag-20" autocomplete="off" spellcheck="false">
+        <div class="hint">Saved on this device only. Ask whoever runs AH's Amazon Associates account for the tag.</div>
+      </details>
+    </section>
+
+    <section class="card">
+      <h2>Recent deals <small>on this device</small></h2>
+      <div class="recent" id="recent"></div>
+    </section>
+  </div>
+
+  <div>
+    <section class="card" id="result">
+      <div class="big"><b id="bigprice">—</b><span id="bigwas"></span></div>
+      <div id="savings" class="hint" style="margin-top:2px"></div>
+
+      <div class="lbl" style="margin-top:18px">Clean link</div>
+      <div class="out"><p class="link" id="o-link">Paste a link to get the clean one.</p><button class="copy" data-copy="o-link"></button></div>
+
+      <div class="lbl" style="margin-top:18px">Headlines</div>
+      <div id="heads"></div>
+
+      <div class="lbl" style="margin-top:18px">Social post</div>
+      <div class="out"><p id="o-social"></p><button class="copy" data-copy="o-social"></button></div>
+
+      <div class="lbl" style="margin-top:18px">Article intro</div>
+      <div class="out"><p id="o-intro"></p><button class="copy" data-copy="o-intro"></button></div>
+
+      <div class="row-btns">
+        <a class="primary" id="mkimg" href="../image-studio/#deal" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3z"/><path d="m3 15 5-5 4 4 3-3 6 6"/></svg>Make the deal image</a>
+        <a class="secondary" id="openlink" href="#" target="_blank" rel="noopener noreferrer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Check the link</a>
+      </div>
+      <div class="hint">The deal image opens in Image Studio with the brand, product and prices filled in. Drop the product photo there.</div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const COPY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>Copy';
+const KEY = 'ah-deal-helper-v1';
+let st = {}; try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+st.recent ||= [];
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+const FIELDS = ['url', 'brand', 'model', 'price', 'was', 'cur', 'store', 'ends', 'extra'];
+
+const STORES = [
+  [/(^|\.)amazon\./, 'Amazon'], [/(^|\.)amzn\.(to|eu)$/, 'Amazon'], [/(^|\.)bestbuy\./, 'Best Buy'], [/(^|\.)walmart\./, 'Walmart'],
+  [/(^|\.)target\.com$/, 'Target'], [/(^|\.)samsung\.com$/, 'Samsung'], [/(^|\.)store\.google\.com$/, 'the Google Store'],
+  [/(^|\.)bhphotovideo\.com$/, 'B&H Photo'], [/(^|\.)newegg\./, 'Newegg'], [/(^|\.)ebay\./, 'eBay'], [/(^|\.)costco\./, 'Costco'],
+  [/(^|\.)motorola\.com$/, 'Motorola'], [/(^|\.)oneplus\.com$/, 'OnePlus'], [/(^|\.)woot\.com$/, 'Woot'], [/(^|\.)adorama\.com$/, 'Adorama'],
+  [/(^|\.)mintmobile\.com$/, 'Mint Mobile'], [/(^|\.)visible\.com$/, 'Visible'], [/(^|\.)verizon\.com$/, 'Verizon'], [/(^|\.)t-mobile\.com$/, 'T-Mobile'],
+  [/(^|\.)att\.com$/, 'AT&T'], [/(^|\.)currys\.co\.uk$/, 'Currys'], [/(^|\.)argos\.co\.uk$/, 'Argos'], [/(^|\.)lenovo\.com$/, 'Lenovo'], [/(^|\.)dell\.com$/, 'Dell']
+];
+// query keys that only track clicks
+const JUNK = /^(utm_.*|gclid|gclsrc|dclid|fbclid|msclkid|ttclid|twclid|igshid|mc_cid|mc_eid|_ga|_gl|irclickid|irgwc|clickid|cjevent|cjdata|ref|ref_|refid|ref_src|pf_rd_.*|pd_rd_.*|psc|qid|sr|sprefix|crid|keywords|content-id|th|smid|spLa|srsltid|sxsrf|ved|ei|loc|acampid|intl|affid|aff_id|affiliate|sid|subid|source|src|cmp|cid|icid|extcmp|ranMID|ranEAID|ranSiteID|LinkshareID|siteID|wmlspartner|veh|athcpid|athpgid|athznid|athmtid|athstid|athguid|athwpid|athtvid|athcgid|athieid|athoid|athrid|athrtid|athena.*)$/i;
+
+function clean(raw) {
+  raw = (raw || '').trim(); if (!raw) return { msg: 'Tracking junk is removed and AH’s Amazon tag is added.', kind: '' };
+  let u; try { u = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw); } catch (e) { return { msg: 'That doesn’t look like a link.', kind: 'warn' }; }
+  const host = u.hostname.replace(/^www\./, '').toLowerCase();
+  const store = (STORES.find(([re]) => re.test(host)) || [, ''])[1];
+  if (/^amzn\.(to|eu)$|^a\.co$/.test(host)) return { store: 'Amazon', link: u.href, msg: 'Short Amazon links can’t be cleaned here. Open it, then paste the full amazon.com link.', kind: 'warn' };
+  if (/(^|\.)amazon\./.test(host)) {
+    const m = u.pathname.match(/\/(?:dp|gp\/product|gp\/aw\/d|exec\/obidos\/asin|o\/ASIN)\/([A-Z0-9]{10})/i) || u.pathname.match(/\/([B0][A-Z0-9]{9})(?:[/?]|$)/);
+    if (!m) return { store, link: u.origin + u.pathname, msg: 'Couldn’t find the product code in this Amazon link, so only the tracking was removed.', kind: 'warn' };
+    const tag = (st.tag || '').trim(), link = `https://${u.hostname}/dp/${m[1].toUpperCase()}` + (tag ? `?tag=${encodeURIComponent(tag)}` : '');
+    return { store, link, msg: tag ? `Cleaned, with the tag ${tag}.` : 'Cleaned. Add AH’s Amazon tag under “Amazon affiliate tag” to include it.', kind: tag ? 'good' : 'warn' };
+  }
+  const before = [...u.searchParams.keys()].length;
+  for (const k of [...u.searchParams.keys()]) if (JUNK.test(k)) u.searchParams.delete(k);
+  u.hash = '';
+  const removed = before - [...u.searchParams.keys()].length;
+  return { store, link: u.href.replace(/\?$/, ''), msg: removed ? `Removed ${removed} tracking part${removed > 1 ? 's' : ''}.` : 'Nothing to remove: the link was already clean.', kind: 'good' };
+}
+
+const num = v => { const n = parseFloat(String(v || '').replace(/[^0-9.]/g, '')); return isFinite(n) ? n : NaN; };
+const money = (v, cur) => !isFinite(v) ? '' : cur + (Math.abs(v - Math.round(v)) < .005 ? Math.round(v).toLocaleString('en-US') : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+// "SAMSUNG" reads as shouting in a sentence; short all-caps names like LG stay as they are
+const brandText = b => { b = (b || '').trim(); return b.length > 3 && b === b.toUpperCase() && /[A-Z]/.test(b) ? b[0] + b.slice(1).toLowerCase() : b; };
+const sentence = s => s && !/[.!?]$/.test(s) ? s + '.' : s;
+
+let cleaned = null;
+function render() {
+  const v = Object.fromEntries(FIELDS.map(k => [k, $('#' + k).value]));
+  cleaned = clean(v.url);
+  $('#urlhint').textContent = cleaned.msg; $('#urlhint').className = 'hint ' + (cleaned.kind || '');
+  if (cleaned.store && !$('#store').dataset.touched) { $('#store').value = cleaned.store; v.store = cleaned.store; }
+  const p = num(v.price), w = num(v.was), cur = v.cur, off = w - p, pct = isFinite(off) && w > 0 ? Math.round(off / w * 100) : NaN;
+  const name = [brandText(v.brand), v.model.trim()].filter(Boolean).join(' ') || 'This product';
+  const store = v.store.trim() || 'the store', P = money(p, cur), Wv = money(w, cur), S = money(off, cur);
+  const good = isFinite(p) && isFinite(w) && off > 0;
+
+  $('#bigprice').textContent = isFinite(p) ? P : '—';
+  $('#bigwas').innerHTML = ''; if (isFinite(w)) { const s = document.createElement('s'); s.textContent = Wv; $('#bigwas').append('was ', s); }
+  $('#savings').innerHTML = '';
+  if (good) { const pill = document.createElement('span'); pill.className = 'pill'; pill.textContent = `${S} off · ${pct}%`; $('#savings').append(pill); }
+  else if (isFinite(p) && isFinite(w)) $('#savings').textContent = 'The deal price should be lower than the original price.';
+  else $('#savings').textContent = 'Fill in the deal price and the original price.';
+
+  const link = cleaned.link || '';
+  $('#o-link').textContent = link || 'Paste a link to get the clean one.';
+  $('#openlink').hidden = !link; if (link) $('#openlink').href = link;
+
+  const heads = !good ? [`${name} deal at ${store}`] : [
+    `${name} drops to ${P} at ${store}`,
+    `Save ${S} on the ${name} at ${store}`,
+    `The ${name} is ${pct}% off right now`,
+    `Deal: ${name} for ${P} (${S} off)`
+  ];
+  $('#heads').innerHTML = '';
+  heads.forEach((h, i) => { const d = document.createElement('div'); d.className = 'out'; const t = document.createElement('p'); t.id = 'o-h' + i; t.textContent = h; const m = document.createElement('span'); m.className = 'meta' + (h.length > 70 ? ' over' : ''); m.textContent = `${h.length} characters${h.length > 70 ? ' · may get cut off in Google' : ''}`; t.append(m); const b = document.createElement('button'); b.className = 'copy'; b.dataset.copy = t.id; b.innerHTML = COPY_SVG; d.append(t, b); $('#heads').append(d); });
+
+  const extra = sentence(v.extra.trim()), ends = v.ends.trim() ? `The deal ends ${v.ends.trim().replace(/^ends\s+/i, '')}.` : '';
+  const social = good ? [`The ${name} is down to ${P} at ${store}, ${S} off its usual ${Wv}.`, extra, ends, link].filter(Boolean).join(' ') : [`${name} deal at ${store}.`, extra, link].filter(Boolean).join(' ');
+  const xlen = social.replace(link, link ? 'x'.repeat(23) : '').length;   // X counts any link as 23 characters
+  const so = $('#o-social'); so.textContent = social; const sm = document.createElement('span'); sm.className = 'meta' + (xlen > 280 ? ' over' : ''); sm.textContent = `${xlen} / 280 on X`; so.append(sm);
+
+  $('#o-intro').textContent = good
+    ? [`The ${name} is on sale at ${store} for ${P}, down from ${Wv}. That's ${S} off, or ${pct}% off the regular price.`, extra, ends].filter(Boolean).join(' ')
+    : 'Fill in the prices to get the intro.';
+
+  const q = new URLSearchParams({ brand: (v.brand || '').trim().toUpperCase(), model: v.model.trim(), price: isFinite(p) ? String(p) : '', was: isFinite(w) ? String(w) : '', cur });
+  $('#mkimg').href = '../image-studio/#deal?' + q.toString();
+  document.querySelectorAll('.copy:not([data-ready])').forEach(b => { b.innerHTML = COPY_SVG; b.dataset.ready = 1; });
+
+  st.draft = v; save();
+}
+
+function remember() {
+  const v = st.draft; if (!v || !(v.model || v.url)) return;
+  const key = (v.url || '') + '|' + v.model;
+  st.recent = [{ ...v, at: Date.now() }, ...st.recent.filter(r => (r.url || '') + '|' + r.model !== key)].slice(0, 10);
+  save(); renderRecent();
+}
+function renderRecent() {
+  const box = $('#recent'); box.innerHTML = '';
+  if (!st.recent.length) { box.innerHTML = '<div class="empty">Deals you copy show up here so you can reuse them.</div>'; return; }
+  st.recent.forEach((r, i) => {
+    const b = document.createElement('button'); b.dataset.i = i;
+    const a = document.createElement('b'); a.textContent = [brandText(r.brand), r.model].filter(Boolean).join(' ') || r.url || 'Deal';
+    const s = document.createElement('span'); s.textContent = [money(num(r.price), r.cur), r.store].filter(Boolean).join(' · ');
+    b.append(a, s); box.append(b);
+  });
+}
+function load(v) { FIELDS.forEach(k => { $('#' + k).value = v[k] ?? (k === 'cur' ? '$' : ''); }); $('#store').dataset.touched = v.store ? '1' : ''; render(); }
+
+let tt; const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2400); };
+document.addEventListener('click', async e => {
+  const c = e.target.closest('[data-copy]');
+  if (c) {
+    const el = document.getElementById(c.dataset.copy); const meta = el.querySelector('.meta');
+    const text = meta ? el.textContent.slice(0, el.textContent.length - meta.textContent.length) : el.textContent;
+    if (c.dataset.copy === 'o-link' && !cleaned?.link) return;
+    try { await navigator.clipboard.writeText(text.trim()); c.classList.add('done'); c.lastChild.textContent = 'Copied'; setTimeout(() => { c.classList.remove('done'); c.lastChild.textContent = 'Copy'; }, 1600); remember(); }
+    catch (err) { toast('Couldn’t copy. Select the text and copy it instead.'); }
+    return;
+  }
+  const r = e.target.closest('#recent [data-i]'); if (r) { load(st.recent[+r.dataset.i]); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (e.target.closest('#mkimg')) remember();
+});
+FIELDS.forEach(k => $('#' + k).addEventListener('input', () => { if (k === 'store') $('#store').dataset.touched = $('#store').value ? '1' : ''; render(); }));
+$('#cur').addEventListener('change', render);
+$('#tag').value = st.tag || ''; $('#tagsum').textContent = st.tag ? `Amazon tag: ${st.tag}` : 'Amazon affiliate tag (not set)';
+if (!st.tag) $('#settings').open = true;
+$('#tag').addEventListener('input', () => { st.tag = $('#tag').value.trim(); $('#tagsum').textContent = st.tag ? `Amazon tag: ${st.tag}` : 'Amazon affiliate tag (not set)'; save(); render(); });
+$('#reset').addEventListener('click', () => { load({}); $('#url').focus(); });
+$('#url').addEventListener('paste', () => setTimeout(() => { if (!$('#model').value) $('#model').focus(); }, 0));
+
+load(st.draft || {});
+renderRecent();
+}
+</script>
+</body>
+</html>

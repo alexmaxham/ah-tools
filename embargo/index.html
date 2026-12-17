@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AH Embargo Clock</title>
+<link rel="icon" href="../image-studio/assets/ah-icon.png">
+<link rel="apple-touch-icon" href="../image-studio/assets/ah-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0E0E10;--panel:#17171A;--raise:#202024;--line:#2C2C31;--line2:#3A3A40;--ink:#F4F4F5;--dim:#A1A1A8;--mute:#75757C;--red:#E6232A;--red2:#FF3B41;--ok:#3DD68C}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--red2);outline-offset:2px}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;margin:0}
+header{display:flex;align-items:center;gap:14px;padding:12px max(20px,env(safe-area-inset-left));padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:#0B0B0D;position:sticky;top:0;z-index:10}
+header a.home{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none}
+header img{height:28px}
+header h1{font-size:17px;font-weight:700}
+header .now{margin-left:auto;color:var(--dim);font-size:13.5px;font-variant-numeric:tabular-nums;text-align:right}
+main{max-width:1180px;margin:0 auto;padding:24px 20px 60px;display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:24px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px}
+.card+.card{margin-top:16px}
+.card h2{font-size:17px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h2 small{font:400 13px Roboto,sans-serif;color:var(--mute)}
+.lbl{font-size:13px;color:var(--dim);margin:12px 0 6px;display:block}
+.lbl:first-of-type{margin-top:0}
+input[type=text],input[type=date],input[type=time],select{width:100%;min-height:46px;border-radius:11px;border:1px solid var(--line);background:var(--bg);padding:8px 12px;font-size:16px}
+input:focus,select:focus{border-color:var(--mute);outline:none}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.hint{font-size:12.5px;color:var(--mute);margin-top:7px}
+.primary{border:0;background:var(--red);color:#fff;border-radius:11px;min-height:48px;padding:0 18px;font:700 15px Archivo,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:16px}
+.primary:hover{background:var(--red2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line2);background:var(--bg);border-radius:20px;min-height:36px;padding:4px 12px;font-size:13.5px;color:var(--dim)}
+.chips button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}
+.preview{margin-top:14px;border:1px dashed var(--line2);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--dim)}
+.preview b{color:var(--ink);font-weight:500}
+
+.next{position:relative;overflow:hidden;border-radius:22px;padding:26px;background:radial-gradient(700px 300px at 85% 0,#4a1417,#17171A 70%);border:1px solid var(--line)}
+.next .tag{font:800 12px Archivo,sans-serif;letter-spacing:.14em;color:var(--red2)}
+.next h2{font-size:28px;line-height:1.15;margin:6px 0 2px}
+.next .when{color:var(--dim)}
+.count{display:flex;gap:12px;margin:20px 0 6px;flex-wrap:wrap}
+.count div{background:#0009;border:1px solid #ffffff14;border-radius:14px;padding:10px 14px;min-width:86px;text-align:center}
+.count b{display:block;font:900 40px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.count span{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.zones{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:16px}
+.zones div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.zones small{display:block;color:var(--mute);font-size:12px}
+.zones b{font:700 16px Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.zones em{font-style:normal;color:var(--dim);font-size:12.5px;display:block}
+.zones div.late b{color:#FFB547}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.act{border:1px solid var(--line2);background:var(--raise);border-radius:10px;min-height:40px;padding:0 13px;font:600 13.5px Archivo,sans-serif;display:inline-flex;align-items:center;gap:7px}
+.act svg{width:16px;height:16px}
+.act.danger:hover{border-color:var(--red);color:#FF8A8D}
+.act.done{border-color:var(--ok);color:var(--ok)}
+
+.list{display:grid;gap:10px;margin-top:16px}
+.ev{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center}
+.ev h3{font-size:16px}
+.ev .sub{color:var(--dim);font-size:13.5px;grid-column:1}
+.ev .cd{grid-row:1/3;grid-column:2;text-align:right;font:800 18px Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.ev .cd small{display:block;font:400 12px Roboto,sans-serif;color:var(--mute)}
+.ev.past{opacity:.55}
+.ev button.open{all:unset;cursor:pointer;display:contents}
+.ev[aria-current=true]{border-color:var(--red)}
+.empty{text-align:center;padding:50px 20px;color:var(--dim)}
+.empty h2{color:var(--ink);font-size:24px;margin-bottom:6px}
+.banner{background:#2a1214;border:1px solid var(--red);border-radius:14px;padding:14px 16px;margin-bottom:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.banner .act{background:var(--red);border-color:var(--red);color:#fff}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:#111;font-weight:500;padding:11px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:calc(100vw - 32px)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:860px){main{grid-template-columns:1fr;padding:16px 14px 50px}main>div:last-child{order:-1}.next h2{font-size:23px}.count b{font-size:32px}.count div{min-width:70px}header .now{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="../" title="All AH tools"><img src="../image-studio/assets/ah-logo-white.png" alt="Android Headlines"><h1>Embargo Clock</h1></a>
+  <div class="now" id="now"></div>
+</header>
+
+<main>
+  <div>
+    <section class="card">
+      <h2 id="formh">Add an embargo or launch</h2>
+      <label class="lbl" for="name">What is it?</label>
+      <input type="text" id="name" placeholder="e.g. Galaxy S27 review embargo">
+      <div class="pair" style="margin-top:12px">
+        <div><label class="lbl" for="date" style="margin-top:0">Date</label><input type="date" id="date"></div>
+        <div><label class="lbl" for="time" style="margin-top:0">Time</label><input type="time" id="time" step="60"></div>
+      </div>
+      <label class="lbl" for="tz">In this time zone</label>
+      <select id="tz"></select>
+      <div class="hint">Use the zone the email or brief gives the time in.</div>
+      <div class="preview" id="preview" hidden></div>
+      <button class="primary" id="add"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span id="addlbl">Add</span></button>
+      <button class="act" id="cancel" style="width:100%;justify-content:center;margin-top:8px" hidden>Cancel editing</button>
+    </section>
+    <section class="card">
+      <h2>Time zones to show</h2>
+      <div class="chips" id="zonechips"></div>
+      <div class="hint">These show on every event and in the copied text.</div>
+    </section>
+  </div>
+
+  <div>
+    <div class="banner" id="banner" hidden><span id="bannertxt"></span><button class="act" id="bannerok">Add to my list</button></div>
+    <div id="detail"></div>
+    <div class="list" id="list"></div>
+  </div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const KEY = 'ah-embargo-clock-v1';
+let st = {}; try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+st.events ||= []; st.zones ||= ['pt', 'et', 'uk', 'cet', 'in', 'cn', 'kr'];
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+const ZONES = [
+  ['pt', 'PT', 'America/Los_Angeles', 'San Francisco'], ['mt', 'MT', 'America/Denver', 'Denver'], ['ct', 'CT', 'America/Chicago', 'Chicago'],
+  ['et', 'ET', 'America/New_York', 'New York'], ['uk', 'UK', 'Europe/London', 'London'], ['cet', 'CET', 'Europe/Berlin', 'Berlin, Paris'],
+  ['il', 'Israel', 'Asia/Jerusalem', 'Tel Aviv'], ['in', 'India', 'Asia/Kolkata', 'New Delhi'], ['cn', 'China', 'Asia/Shanghai', 'Beijing, Shenzhen'],
+  ['hk', 'HK', 'Asia/Hong_Kong', 'Hong Kong'], ['jp', 'Japan', 'Asia/Tokyo', 'Tokyo'], ['kr', 'Korea', 'Asia/Seoul', 'Seoul'], ['au', 'Sydney', 'Australia/Sydney', 'Sydney']
+];
+const zoneById = id => ZONES.find(z => z[0] === id);
+
+// wall-clock time in a zone -> UTC milliseconds (two passes handle DST edges)
+function offsetAt(ms, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(ms).map(x => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000;
+}
+function zonedToUtc(date, time, tz) {
+  const [y, m, d] = date.split('-').map(Number), [hh, mm] = time.split(':').map(Number);
+  const guess = Date.UTC(y, m - 1, d, hh, mm);
+  let t = guess - offsetAt(guess, tz); t = guess - offsetAt(t, tz); return t;
+}
+const fmt = (ms, tz, o) => new Intl.DateTimeFormat('en-US', { timeZone: tz, ...o }).format(ms);
+const timeIn = (ms, tz) => fmt(ms, tz, { hour: 'numeric', minute: '2-digit' });
+const dayIn = (ms, tz) => fmt(ms, tz, { weekday: 'short', month: 'short', day: 'numeric' });
+const abbr = (ms, tz) => (new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(ms).find(p => p.type === 'timeZoneName') || {}).value || tz;
+const zoneName = tz => { if (!tz) return 'your time'; const z = ZONES.find(z => z[2] === tz); return z ? z[1] : tz === local ? 'your time' : tz.split('/').pop().replace(/_/g, ' '); };
+
+function left(ms) {
+  let d = ms - Date.now(); const past = d < 0; d = Math.abs(d);
+  const days = Math.floor(d / 864e5), h = Math.floor(d / 36e5) % 24, m = Math.floor(d / 6e4) % 60, s = Math.floor(d / 1e3) % 60;
+  return { past, days, h, m, s, short: (days ? `${days}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${s}s`) };
+}
+function line(ev) {
+  const parts = st.zones.map(zoneById).filter(Boolean).map(([, label, tz]) => `${timeIn(ev.t, tz)} ${label}`);
+  const firstTz = (zoneById(st.zones[0]) || ZONES[3])[2];
+  return `${ev.name}: ${dayIn(ev.t, firstTz)}, ${parts.join(' / ')}`;
+}
+
+/* ---------- form ---------- */
+const tzSel = $('#tz');
+const opts = [[local, `My time zone (${local.replace(/_/g, ' ')})`], ...ZONES.filter(z => z[2] !== local).map(z => [z[2], `${z[1]}: ${z[3]}`])];
+tzSel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+tzSel.value = st.lastTz && opts.some(o => o[0] === st.lastTz) ? st.lastTz : local;
+let editing = null;
+function formEvent() {
+  const name = $('#name').value.trim(), date = $('#date').value, time = $('#time').value;
+  if (!date || !time) return null;
+  return { name: name || 'Embargo', t: zonedToUtc(date, time, tzSel.value), tz: tzSel.value };
+}
+function preview() {
+  const ev = formEvent(), p = $('#preview');
+  if (!ev) { p.hidden = true; return; }
+  p.hidden = false; p.innerHTML = '';
+  const b = document.createElement('b'); b.textContent = `${dayIn(ev.t, local)}, ${timeIn(ev.t, local)}`;
+  p.append('That’s ', b, ` your time (${abbr(ev.t, local)}).`);
+}
+['name', 'date', 'time'].forEach(id => $('#' + id).addEventListener('input', preview));
+tzSel.addEventListener('change', () => { st.lastTz = tzSel.value; save(); preview(); });
+function clearForm() { $('#name').value = ''; $('#date').value = ''; $('#time').value = ''; editing = null; $('#addlbl').textContent = 'Add'; $('#formh').textContent = 'Add an embargo or launch'; $('#cancel').hidden = true; preview(); }
+$('#add').addEventListener('click', () => {
+  const ev = formEvent(); if (!ev) { toast('Pick a date and a time first.'); (!$('#date').value ? $('#date') : $('#time')).focus(); return; }
+  if (editing) { Object.assign(st.events.find(e => e.id === editing), ev); sel = editing; toast('Updated'); }
+  else { ev.id = 'e' + Date.now().toString(36); st.events.push(ev); sel = ev.id; toast('Added ' + ev.name); }
+  save(); clearForm(); render();
+});
+$('#cancel').addEventListener('click', clearForm);
+
+/* ---------- zones ---------- */
+function renderZones() {
+  $('#zonechips').innerHTML = ZONES.map(([id, label, , city]) => `<button data-zone="${id}" aria-pressed="${st.zones.includes(id)}" title="${city}">${label}</button>`).join('');
+}
+$('#zonechips').addEventListener('click', e => {
+  const b = e.target.closest('[data-zone]'); if (!b) return; const id = b.dataset.zone;
+  if (st.zones.includes(id)) { if (st.zones.length > 1) st.zones = st.zones.filter(z => z !== id); }
+  else st.zones = ZONES.map(z => z[0]).filter(z => z === id || st.zones.includes(z));
+  save(); renderZones(); render();
+});
+
+/* ---------- list + detail ---------- */
+let sel = null;
+const sorted = () => [...st.events].sort((a, b) => { const pa = a.t < Date.now(), pb = b.t < Date.now(); return pa !== pb ? (pa ? 1 : -1) : pa ? b.t - a.t : a.t - b.t; });
+function render() {
+  const evs = sorted(), d = $('#detail'), list = $('#list');
+  if (!evs.length) { d.innerHTML = '<div class="card empty"><h2>No embargoes yet</h2>Add one on the left. You’ll see it in every time zone with a live countdown, and you can copy it, share it or add it to your calendar.</div>'; list.innerHTML = ''; return; }
+  if (!sel || !st.events.some(e => e.id === sel)) sel = evs[0].id;
+  const ev = st.events.find(e => e.id === sel);
+  d.innerHTML = `<section class="next"><div class="tag" id="d-tag"></div><h2 id="d-name"></h2><div class="when" id="d-when"></div><div class="count" id="d-count"></div><div class="zones" id="d-zones"></div>
+    <div class="acts"><button class="act" data-act="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span>Copy times</span></button>
+    <button class="act" data-act="share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>Copy share link</span></button>
+    <button class="act" data-act="ics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Add to calendar</span></button>
+    <button class="act" data-act="edit">Edit</button><button class="act danger" data-act="del">Delete</button></div></section>`;
+  $('#d-name').textContent = ev.name;
+  $('#d-when').textContent = `${dayIn(ev.t, local)}, ${timeIn(ev.t, local)} your time · set in ${zoneName(ev.tz)}`;
+  $('#d-zones').innerHTML = '';
+  st.zones.map(zoneById).filter(Boolean).forEach(([, label, tz, city]) => {
+    const hr = +fmt(ev.t, tz, { hour: 'numeric', hourCycle: 'h23' }), z = document.createElement('div');
+    if (hr < 7 || hr >= 22) { z.className = 'late'; z.title = 'Outside normal hours there'; }
+    const s = document.createElement('small'); s.textContent = `${label} · ${city}`;
+    const b = document.createElement('b'); b.textContent = timeIn(ev.t, tz);
+    const em = document.createElement('em'); em.textContent = dayIn(ev.t, tz);
+    z.append(s, b, em); $('#d-zones').append(z);
+  });
+  list.innerHTML = '';
+  if (evs.length > 1 || evs[0].id !== sel) evs.forEach(e => {
+    const row = document.createElement('div'); row.className = 'ev' + (e.t < Date.now() ? ' past' : ''); row.setAttribute('aria-current', String(e.id === sel));
+    row.innerHTML = '<button class="open"><h3></h3><div class="sub"></div><div class="cd"></div></button>';
+    row.querySelector('.open').dataset.id = e.id;
+    row.querySelector('h3').textContent = e.name;
+    row.querySelector('.sub').textContent = `${dayIn(e.t, local)}, ${timeIn(e.t, local)} your time`;
+    row.querySelector('.cd').dataset.t = e.t; list.append(row);
+  });
+  tick();
+}
+function tick() {
+  const now = Date.now();
+  $('#now').textContent = st.zones.slice(0, 3).map(zoneById).filter(Boolean).map(([, l, tz]) => `${timeIn(now, tz)} ${l}`).join('  ·  ');
+  const ev = st.events.find(e => e.id === sel);
+  if (ev && $('#d-count')) {
+    const L = left(ev.t);
+    $('#d-tag').textContent = L.past ? 'LIFTED' : 'COUNTING DOWN';
+    $('#d-count').innerHTML = (L.past ? [] : [[L.days, 'days'], [L.h, 'hours'], [L.m, 'min'], [L.s, 'sec']]).map(([n, u]) => `<div><b>${String(n).padStart(2, '0')}</b><span>${u}</span></div>`).join('') || `<div><b>${L.short}</b><span>ago</span></div>`;
+  }
+  document.querySelectorAll('.ev .cd').forEach(c => { const L = left(+c.dataset.t); c.innerHTML = `${L.short}<small>${L.past ? 'ago' : 'to go'}</small>`; });
+}
+setInterval(tick, 1000);
+
+$('#list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) { sel = b.dataset.id; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+$('#detail').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return; const ev = st.events.find(x => x.id === sel); if (!ev) return;
+  const a = b.dataset.act;
+  if (a === 'copy' || a === 'share') {
+    const text = a === 'copy' ? line(ev) : location.origin + location.pathname + '#e=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ n: ev.name, t: ev.t, z: ev.tz })))));
+    try { await navigator.clipboard.writeText(text); b.classList.add('done'); const s = b.querySelector('span'), o = s.textContent; s.textContent = 'Copied'; setTimeout(() => { b.classList.remove('done'); s.textContent = o; }, 1600); }
+    catch (err) { toast('Couldn’t copy here.'); }
+  }
+  if (a === 'ics') {
+    const z = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const escI = s => s.replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AH Tools//Embargo Clock//EN', 'BEGIN:VEVENT', `UID:${ev.id}@ah-tools`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(ev.t)}`, `DTEND:${z(ev.t + 15 * 6e4)}`, `SUMMARY:${escI(ev.name)}`, `DESCRIPTION:${escI(line(ev))}`, 'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', `DESCRIPTION:${escI(ev.name)} in 15 minutes`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })), link = document.createElement('a');
+    link.href = url; link.download = (ev.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'embargo') + '.ics'; document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000); toast('Calendar file saved. Open it to add the event with a 15-minute reminder.');
+  }
+  if (a === 'edit') {
+    editing = ev.id; $('#name').value = ev.name; tzSel.value = opts.some(o => o[0] === ev.tz) ? ev.tz : local;
+    $('#date').value = fmt(ev.t, tzSel.value, { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/(\d+)\/(\d+)\/(\d+)/, '$3-$1-$2');
+    $('#time').value = fmt(ev.t, tzSel.value, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    $('#addlbl').textContent = 'Save changes'; $('#formh').textContent = 'Edit'; $('#cancel').hidden = false; preview(); $('#name').focus();
+  }
+  if (a === 'del') {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to delete'; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = 'Delete'; } }, 3000); return; }
+    st.events = st.events.filter(x => x.id !== ev.id); sel = null; save(); if (editing === ev.id) clearForm(); render(); toast('Deleted');
+  }
+});
+
+/* ---------- shared links ---------- */
+let incoming = null;
+try {
+  const m = location.hash.match(/^#e=(.+)$/);
+  if (m) {
+    const d = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
+    if (typeof d.n === 'string' && isFinite(d.t)) incoming = { name: d.n.slice(0, 140), t: +d.t, tz: typeof d.z === 'string' ? d.z : local };
+    history.replaceState(null, '', location.pathname);
+  }
+} catch (e) {}
+if (incoming) {
+  const dup = st.events.find(e => e.name === incoming.name && e.t === incoming.t);
+  if (dup) sel = dup.id;
+  else { $('#banner').hidden = false; $('#bannertxt').textContent = `Shared with you: ${incoming.name}, ${dayIn(incoming.t, local)} at ${timeIn(incoming.t, local)} your time.`; }
+}
+$('#bannerok').addEventListener('click', () => { if (!incoming) return; const ev = { ...incoming, id: 'e' + Date.now().toString(36) }; st.events.push(ev); sel = ev.id; save(); $('#banner').hidden = true; render(); toast('Added ' + ev.name); });
+
+let tt; function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2800); }
+addEventListener('hashchange', () => { if (/^#e=/.test(location.hash)) location.reload(); });
+renderZones(); render(); preview();
+}
+</script>
+</body>
+</html>

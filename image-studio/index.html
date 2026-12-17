@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AH Image Studio</title>
-<meta name="claude:search" content="A dark, studio-style image editor for Android Headlines that runs in the browser on phones, tablets and computers. It makes featured images with the AH logo or Editors' Choice badge, resizes photos to every social size at once, adds headlines and tags, frames screenshots in drawn or uploaded phone frames, builds camera comparisons, deal graphics and spec cards with a field for each spec (display, processor, RAM, storage, cameras, battery, charging, colours, price). Saves to a size target, to the device or to Google Drive. Similar to a lightweight Canva.">
+<meta name="claude:search" content="A dark, studio-style image editor for Android Headlines that runs in the browser on phones, tablets and computers. It makes featured images with the AH logo or Editors' Choice badge, resizes photos to every social size at once, adds headlines and tags, frames screenshots in drawn or uploaded phone frames, builds camera comparisons, review score cards with pros and cons, deal graphics and spec cards with a field for each spec (display, processor, RAM, storage, cameras, battery, charging, colours, price). Saves to a size target, to the device or to Google Drive. Similar to a lightweight Canva.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
@@ -385,6 +385,7 @@ const ICON = {
   frame: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 5.5h2"/>',
   compare: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20"/>',
   specs: '<path d="M4 5h16M4 10h16M4 15h16M4 20h16M10 5v15"/>',
+  review: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   deal: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>'
 };
 const TEXT_DEF = { txt: '', tag: '', tstyle: 'fade', tpos: 'bottom', tsize: 6 };
@@ -572,6 +573,23 @@ const TOOLS = [
   samples: () => [asItem(sampleProduct('#3a4a6b', '#7d93bd', '#5468ff', '#ff7ab6'), 'Sample phone A'), asItem(sampleProduct('#5d5a52', '#c9c4b8', '#2fbf8f', '#1d5fd6'), 'Sample phone B')]
 },
 {
+  id: 'review', name: 'Review', title: 'Review score card',
+  blurb: 'The verdict graphic for reviews: score, pros and cons, and the Editors\u2019 Choice badge when it earns one.',
+  batch: false, pan: false, fmt: 'png', defName: '', max: 1, noImg: true,
+  empty: ['', ''],
+  def: { product: 'Galaxy S26 Ultra', title: '', score: 9, ec: true, verdict: 'The most complete Android phone you can buy, as long as the price doesn\u2019t scare you off.', pros: 'Excellent 200MP main camera\nBright, smooth 6.9-inch display\nSeven years of updates\nBuilt-in S Pen', cons: 'Very expensive\n45W charging is slow for the price\nHeavy and tall', canvas: 'featured', theme: 'ink', cut: true },
+  size: o => presetSize(o.canvas, o),
+  panel: o => sec('Product', `<div class="lbl">Product</div><input type="text" data-k="product" value="${esc(o.product)}"><div class="row"><div class="lbl">Title <span>optional</span></div><input type="text" data-k="title" value="${esc(o.title)}" placeholder="${esc((o.product || 'Product') + ' review')}"></div><div class="hint">Add a product photo in the strip below (optional).</div>`)
+    + sec('Score', range('score', 'Score', 0, 10, .5, '/10') + `<div class="row">${tog('ec', 'Editors\u2019 Choice badge')}</div>`)
+    + sec('Verdict', `<textarea data-k="verdict" aria-label="Verdict" style="min-height:96px;font:15px/1.45 Roboto,sans-serif">${esc(o.verdict)}</textarea>`)
+    + sec('Pros <small>one per line</small>', `<textarea data-k="pros" aria-label="Pros" style="min-height:130px;font:15px/1.45 Roboto,sans-serif">${esc(o.pros)}</textarea>`)
+    + sec('Cons <small>one per line</small>', `<textarea data-k="cons" aria-label="Cons" style="min-height:110px;font:15px/1.45 Roboto,sans-serif">${esc(o.cons)}</textarea><div class="hint">The score, verdict, pros and cons filled in now are samples. Replace them with the real review.</div>`)
+    + sec('Look', seg('theme', [['ink', 'Ink'], ['paper', 'Paper']]) + `<div class="row">${tog('cut', 'Remove white behind the product photo')}</div><div class="row">${sizeCards('canvas', PRESETS.filter(p => ['featured', 'wide', 'portrait', 'square'].includes(p[0])))}</div>`),
+  draw(c, W, H, o, items) { drawReview(c, W, H, o, items); },
+  regions: () => [],
+  samples: () => [asItem(sampleProduct('#3a4a6b', '#7d93bd', '#5468ff', '#ff7ab6'), 'Sample phone')]
+},
+{
   id: 'deal', name: 'Deal', title: 'Deal image',
   blurb: 'The AH social deal graphic: product on paper, ink panel, red price block. 3200 × 1800.',
   batch: false, pan: false, fmt: 'png', defName: '', max: 1,
@@ -717,6 +735,91 @@ function valueText(c, s, x, y, max, fs, align, weight) {
   c.font = `${weight} ${fs}px Roboto, sans-serif`; const lines = wrap(c, s, max, 2);
   c.textAlign = align; c.textBaseline = 'middle';
   const lh = fs * 1.18; lines.forEach((l, i) => c.fillText(l, x, y + (i - (lines.length - 1) / 2) * lh));
+}
+// title + AH mark + red rule shared by Specs and Review; returns where the body starts
+function cardHeader(c, W, title, fg, u, pad) {
+  const logoW = 104 * u, room = W - pad * 2 - logoW - 40 * u;
+  const T = fitTitle(c, title, room, 2, 58 * u, 38 * u, 800), tfs = T.fs, tlh = tfs * 1.08;
+  c.fillStyle = fg; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  T.lines.forEach((l, i) => c.fillText(l, pad, pad + tfs * .82 + i * tlh));
+  if (A.icon) { const ih = logoW * A.icon.height / A.icon.width; c.drawImage(A.icon, W - pad - logoW, pad + tfs * .45 - ih / 2, logoW, ih); }
+  const ul = pad + tfs * 1.25 + (T.lines.length - 1) * tlh;
+  c.fillStyle = RED; c.fillRect(pad, ul, 90 * u, 7 * u);
+  return ul + 7 * u;
+}
+function drawReview(c, W, H, o, items) {
+  const dark = o.theme === 'ink', fg = dark ? '#FFFFFF' : INK, dim = dark ? '#A9A9B0' : '#5A5A60', band = dark ? 'rgba(255,255,255,.06)' : 'rgba(28,28,30,.05)';
+  const u = Math.min(W, H) / 1080, pad = Math.max(56 * u, W * .045), wide = W / H > 1.25;
+  c.fillStyle = dark ? INK : PAPER; c.fillRect(0, 0, W, H);
+  if (dark) { const g = c.createRadialGradient(W * .15, H, 0, W * .15, H, W * .7); g.addColorStop(0, 'rgba(230,35,42,.2)'); g.addColorStop(1, 'rgba(230,35,42,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  const top = cardHeader(c, W, (o.title || '').trim() || `${o.product || 'Product'} review`, fg, u, pad) + 40 * u;
+
+  // verdict band at the bottom
+  const vt = (o.verdict || '').trim(); let vb = 0, vl = [], vfs = 28 * u;
+  if (vt) {
+    for (; vfs >= 20 * u; vfs -= u) { c.font = `500 ${vfs}px Roboto, sans-serif`; vl = wrap(c, vt, W - pad * 2 - 64 * u, 3); if (vl.length <= 2 || vfs <= 22 * u) break; }
+    vb = 26 * u * 2 + 18 * u + 12 * u + vl.length * vfs * 1.3;
+    const by = H - pad - vb;
+    c.fillStyle = band; rr(c, pad, by, W - pad * 2, vb, 16 * u); c.fill();
+    c.fillStyle = RED; rr(c, pad, by, 8 * u, vb, 4 * u); c.fill();
+    c.font = `800 ${18 * u}px Archivo, sans-serif`; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; spaced(c, 'VERDICT', pad + 34 * u, by + 26 * u + 15 * u, 3 * u);
+    c.fillStyle = fg; c.font = `500 ${vfs}px Roboto, sans-serif`;
+    vl.forEach((l, i) => c.fillText(l, pad + 34 * u, by + 26 * u + 18 * u + 12 * u + vfs * .95 + i * vfs * 1.3));
+  }
+  const bottom = H - pad - (vb ? vb + 30 * u : 0);
+
+  // hero (photo + score) and the lists
+  let hero, list;
+  if (wide) { const hw = (W - pad * 2) * .36; hero = { x: pad, y: top, w: hw, h: bottom - top }; list = { x: pad + hw + 44 * u, y: top, w: W - pad * 2 - hw - 44 * u, h: bottom - top }; }
+  else { const hh = (bottom - top) * .42; hero = { x: pad, y: top, w: W - pad * 2, h: hh }; list = { x: pad, y: top + hh + 34 * u, w: W - pad * 2, h: bottom - top - hh - 34 * u }; }
+  const src = items[0] ? (o.cut ? cutout(items[0]) : items[0].img) : null;
+  let sb = hero;
+  if (src) {
+    let ib;
+    if (wide) { ib = { x: hero.x, y: hero.y, w: hero.w, h: hero.h * .56 }; sb = { x: hero.x, y: hero.y + hero.h * .56, w: hero.w, h: hero.h * .44 }; }
+    else { ib = { x: hero.x, y: hero.y, w: hero.w * .45, h: hero.h }; sb = { x: hero.x + hero.w * .45, y: hero.y, w: hero.w * .55, h: hero.h }; }
+    containImg(c, src, src.width, src.height, ib.x + ib.w * .06, ib.y, ib.w * .88, ib.h - 10 * u, false);
+  }
+  // score ring, with the badge beside it
+  const ecOn = o.ec && A.ec, ecR = A.ec ? A.ec.width / A.ec.height : .6;
+  let r = Math.min(sb.h * .42, (sb.w / (ecOn ? 1 + ecR * .95 + .25 : 1)) * .42);
+  const groupW = r * 2 + (ecOn ? 28 * u + r * 1.9 * ecR : 0), cx = sb.x + (sb.w - groupW) / 2 + r, cy = sb.y + sb.h / 2;
+  const sc = clamp(+o.score || 0, 0, 10), lw = r * .13;
+  c.lineCap = 'round'; c.lineWidth = lw;
+  c.strokeStyle = dark ? 'rgba(255,255,255,.12)' : 'rgba(28,28,30,.1)'; c.beginPath(); c.arc(cx, cy, r - lw / 2, 0, Math.PI * 2); c.stroke();
+  if (sc > 0) { c.strokeStyle = RED; c.beginPath(); c.arc(cx, cy, r - lw / 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sc / 10); c.stroke(); }
+  c.lineCap = 'butt';
+  c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.font = `900 ${r * .74}px Archivo, sans-serif`; c.fillText(Number.isInteger(sc) ? String(sc) : sc.toFixed(1), cx, cy + r * .2);
+  c.fillStyle = dim; c.font = `800 ${r * .14}px Archivo, sans-serif`; const ot = 'OUT OF 10', og = r * .02; spaced(c, ot, cx - spacedW(c, ot, og) / 2 + c.measureText('O').width / 2, cy + r * .48, og);
+  if (ecOn) { const eh = r * 1.9, ew = eh * ecR; c.drawImage(A.ec, cx + r + 28 * u, cy - eh / 2, ew, eh); }
+
+  // pros and cons, side by side
+  const cols = [['PROS', (o.pros || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 7), true], ['CONS', (o.cons || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 7), false]].filter(x => x[1].length);
+  if (!cols.length) return;
+  const gap = 40 * u, colW = (list.w - gap * (cols.length - 1)) / cols.length, hd = 26 * u;
+  let fs = 40 * u, layout;
+  for (; fs >= 17 * u; fs -= u) {
+    c.font = `500 ${fs}px Roboto, sans-serif`;
+    layout = cols.map(([, li]) => li.map(t => wrap(c, t, colW - fs * 1.7, 3)));
+    const hgt = Math.max(...layout.map(L => hd * 2 + L.reduce((a, ls) => a + ls.length * fs * 1.25 + fs * .7, 0)));
+    if (hgt <= list.h) break;
+  }
+  cols.forEach(([name, , pro], ci) => {
+    const x = list.x + ci * (colW + gap); let y = list.y;
+    c.fillStyle = pro ? RED : dim; c.font = `800 ${hd}px Archivo, sans-serif`; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    spaced(c, name, x, y + hd, 3 * u); y += hd * 2;
+    c.font = `500 ${fs}px Roboto, sans-serif`;
+    layout[ci].forEach(ls => {
+      const br = fs * .42, bx = x + br, by = y + fs * .55;
+      c.lineWidth = Math.max(1, fs * .11); c.lineCap = 'round'; c.lineJoin = 'round';
+      if (pro) { c.fillStyle = RED; c.beginPath(); c.arc(bx, by, br, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.beginPath(); c.moveTo(bx - br * .45, by); c.lineTo(bx - br * .1, by + br * .38); c.lineTo(bx + br * .48, by - br * .35); c.stroke(); }
+      else { c.strokeStyle = dim; c.beginPath(); c.arc(bx, by, br - c.lineWidth / 2, 0, 7); c.stroke(); c.beginPath(); c.moveTo(bx - br * .42, by); c.lineTo(bx + br * .42, by); c.stroke(); }
+      c.lineCap = 'butt'; c.fillStyle = fg; c.textBaseline = 'alphabetic';
+      ls.forEach((l, i) => c.fillText(l, x + fs * 1.7, y + fs * .9 + i * fs * 1.25));
+      y += ls.length * fs * 1.25 + fs * .7;
+    });
+  });
 }
 function drawSpecs(c, W, H, o, items) {
   const dark = o.theme === 'ink', fg = dark ? '#FFFFFF' : INK, dim = dark ? '#A9A9B0' : '#5A5A60', band = dark ? 'rgba(255,255,255,.05)' : 'rgba(28,28,30,.05)', win = dark ? '#FF4D52' : RED;
@@ -900,7 +1003,7 @@ function renderAll() { renderTools(); renderPanel(); renderStrip(); renderEmpty(
 
 /* ---------- names, jobs and encoding ---------- */
 const slug = s => String(s).replace(/[\/\\:?%*|"'’<>#&,]/g, '').trim().split(/\s+/).filter(Boolean).join('-').replace(/^[.-]+|[.-]+$/g, '');
-function defaultBase() { const t = tool(), o = O(); if (t.id === 'deal') return slug(o.model || 'deal') + '-deal-social'; if (t.id === 'specs') return slug(o.mode === 'vs' ? `${o.a} vs ${o.b}` : `${o.a} specs`) || 'specs'; return slug(t.defName) || 'image'; }
+function defaultBase() { const t = tool(), o = O(); if (t.id === 'deal') return slug(o.model || 'deal') + '-deal-social'; if (t.id === 'review') return slug(`${o.product || 'product'} review`) + '-scorecard'; if (t.id === 'specs') return slug(o.mode === 'vs' ? `${o.a} vs ${o.b}` : `${o.a} specs`) || 'specs'; return slug(t.defName) || 'image'; }
 function baseName() { return slug($('#fname').value.trim()) || defaultBase(); }
 function exportItems() { const its = items(), real = its.filter(i => !i.sample); return real.length ? real : its; }
 function jobs() {
@@ -1190,6 +1293,14 @@ cv.addEventListener('wheel', e => { const [x, y] = toOut(e), rg = regionAt(x, y)
 cv.addEventListener('dblclick', e => { const [x, y] = toOut(e), rg = regionAt(x, y); if (!rg) return; remember(); rg.v.z = 1; rg.v.px = rg.v.py = .5; renderPanel(); draw(); });
 
 /* ---------- start ---------- */
+try {
+  const m = location.hash.match(/^#(\w+)\??(.*)$/);
+  if (m && T(m[1])) {
+    S.tool = m[1]; const q = new URLSearchParams(m[2]), o = S.opt[m[1]];
+    for (const [k, v] of q) if (k in T(m[1]).def && typeof T(m[1]).def[k] !== 'object') o[k] = typeof T(m[1]).def[k] === 'number' ? +v : typeof T(m[1]).def[k] === 'boolean' ? v === '1' || v === 'true' : v.slice(0, 200);
+    history.replaceState(null, '', location.pathname); persist();
+  }
+} catch (e) {}
 for (const t of TOOLS) loadSamples(t.id);
 renderAll();
 loadFrames();
