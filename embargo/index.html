@@ -39,6 +39,15 @@ input:focus,select:focus{border-color:var(--mute);outline:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{border:1px solid var(--line2);background:var(--bg);border-radius:20px;min-height:36px;padding:4px 12px;font-size:13.5px;color:var(--dim)}
 .chips button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}
+.check{display:flex;align-items:center;gap:10px;min-height:40px;margin-top:6px;font-size:14px;color:var(--dim);cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--red);margin:0}
+input:disabled{opacity:.4}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.filters button{border:1px solid var(--line2);background:var(--panel);border-radius:20px;min-height:36px;padding:4px 12px;font-size:13.5px;color:var(--dim)}
+.filters button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}
+.filters button span{color:var(--mute);margin-left:4px}
+.filters button[aria-pressed=true] span{color:#555}
+.tbanote{margin-top:16px;color:var(--dim);background:#0009;border:1px dashed #ffffff2a;border-radius:12px;padding:12px 14px}
 .preview{margin-top:14px;border:1px dashed var(--line2);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--dim)}
 .preview b{color:var(--ink);font-weight:500}
 
@@ -102,6 +111,7 @@ input:focus,select:focus{border-color:var(--mute);outline:none}
         <div><label class="lbl" for="date" style="margin-top:0">Date</label><input type="date" id="date"></div>
         <div><label class="lbl" for="time" style="margin-top:0">Time</label><input type="time" id="time" step="60"></div>
       </div>
+      <label class="check"><input type="checkbox" id="tba"> Time not set yet</label>
       <label class="lbl" for="tz">In this time zone</label>
       <select id="tz"></select>
       <div class="hint">Use the zone the email or brief gives the time in.</div>
@@ -119,6 +129,7 @@ input:focus,select:focus{border-color:var(--mute);outline:none}
   <div>
     <div class="banner" id="banner" hidden><span id="bannertxt"></span><button class="act" id="bannerok">Add to my list</button></div>
     <div id="detail"></div>
+    <div class="filters" id="filters"></div>
     <div class="list" id="list"></div>
   </div>
 </main>
@@ -167,7 +178,10 @@ function left(ms) {
   const days = Math.floor(d / 864e5), h = Math.floor(d / 36e5) % 24, m = Math.floor(d / 6e4) % 60, s = Math.floor(d / 1e3) % 60;
   return { past, days, h, m, s, short: (days ? `${days}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${s}s`) };
 }
+const isPast = ev => (ev.tba ? ev.t + 864e5 : ev.t) < Date.now();
+const evDay = ev => dayIn(ev.t, ev.tba ? ev.tz || local : local);
 function line(ev) {
+  if (ev.tba) return `${ev.name}${ev.who ? ` (${ev.who})` : ''}: ${evDay(ev)}, ${(ev.tn || 'time TBA').replace(/^Time/, 'time')}`;
   const parts = st.zones.map(zoneById).filter(Boolean).map(([, label, tz]) => `${timeIn(ev.t, tz)} ${label}`);
   const firstTz = (zoneById(st.zones[0]) || ZONES[3])[2];
   return `${ev.name}${ev.who ? ` (${ev.who})` : ''}: ${dayIn(ev.t, firstTz)}, ${parts.join(' / ')}`;
@@ -180,23 +194,25 @@ tzSel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).joi
 tzSel.value = st.lastTz && opts.some(o => o[0] === st.lastTz) ? st.lastTz : local;
 let editing = null;
 function formEvent() {
-  const name = $('#name').value.trim(), date = $('#date').value, time = $('#time').value;
-  if (!date || !time) return null;
-  return { name: name || 'Embargo', t: zonedToUtc(date, time, tzSel.value), tz: tzSel.value, who: whoSel.value };
+  const name = $('#name').value.trim(), date = $('#date').value, time = $('#time').value, tba = $('#tba').checked;
+  if (!date || (!time && !tba)) return null;
+  return { name: name || 'Embargo', t: zonedToUtc(date, tba ? '00:00' : time, tzSel.value), tz: tzSel.value, who: whoSel.value, tba, tn: tba ? 'Time TBA' : '' };
 }
 function preview() {
   const ev = formEvent(), p = $('#preview');
   if (!ev) { p.hidden = true; return; }
   p.hidden = false; p.innerHTML = '';
+  if (ev.tba) { const b = document.createElement('b'); b.textContent = evDay(ev); p.append(b, ', time not set yet. Edit it when you know the time.'); return; }
   const b = document.createElement('b'); b.textContent = `${dayIn(ev.t, local)}, ${timeIn(ev.t, local)}`;
   p.append('That’s ', b, ` your time (${abbr(ev.t, local)}).`);
 }
 ['name', 'date', 'time'].forEach(id => $('#' + id).addEventListener('input', preview));
+$('#tba').addEventListener('change', () => { $('#time').disabled = $('#tba').checked; preview(); });
 tzSel.addEventListener('change', () => { st.lastTz = tzSel.value; save(); preview(); });
-function clearForm() { whoSel.value = PEOPLE.includes(st.lastWho) ? st.lastWho : ''; $('#name').value = ''; $('#date').value = ''; $('#time').value = ''; editing = null; $('#addlbl').textContent = 'Add'; $('#formh').textContent = 'Add an embargo or launch'; $('#cancel').hidden = true; preview(); }
+function clearForm() { whoSel.value = PEOPLE.includes(st.lastWho) ? st.lastWho : ''; $('#name').value = ''; $('#date').value = ''; $('#time').value = ''; $('#tba').checked = false; $('#time').disabled = false; editing = null; $('#addlbl').textContent = 'Add'; $('#formh').textContent = 'Add an embargo or launch'; $('#cancel').hidden = true; preview(); }
 $('#add').addEventListener('click', () => {
-  const ev = formEvent(); if (!ev) { toast('Pick a date and a time first.'); (!$('#date').value ? $('#date') : $('#time')).focus(); return; }
-  if (editing) { Object.assign(st.events.find(e => e.id === editing), ev); sel = editing; toast('Updated'); }
+  const ev = formEvent(); if (!ev) { toast('Pick a date and a time first, or tick “Time not set yet”.'); (!$('#date').value ? $('#date') : $('#time')).focus(); return; }
+  if (editing) { const old = st.events.find(e => e.id === editing); if (old.tba && ev.tba && old.tn) ev.tn = old.tn; Object.assign(old, ev); sel = editing; toast('Updated'); }
   else { ev.id = 'e' + Date.now().toString(36); st.events.push(ev); sel = ev.id; toast('Added ' + ev.name); }
   save(); clearForm(); render();
 });
@@ -215,11 +231,14 @@ $('#zonechips').addEventListener('click', e => {
 
 /* ---------- list + detail ---------- */
 let sel = null;
-const sorted = () => [...st.events].sort((a, b) => { const pa = a.t < Date.now(), pb = b.t < Date.now(); return pa !== pb ? (pa ? 1 : -1) : pa ? b.t - a.t : a.t - b.t; });
+const shown = () => st.events.filter(e => !st.filter || (st.filter === '-' ? !e.who : e.who === st.filter));
+const sorted = () => shown().sort((a, b) => { const pa = isPast(a), pb = isPast(b); return pa !== pb ? (pa ? 1 : -1) : pa ? b.t - a.t : a.t - b.t; });
 function render() {
+  if (st.filter && !st.events.some(e => st.filter === '-' ? !e.who : e.who === st.filter)) st.filter = '';
+  renderFilters();
   const evs = sorted(), d = $('#detail'), list = $('#list');
   if (!evs.length) { d.innerHTML = '<div class="card empty"><h2>No embargoes yet</h2>Add one on the left. You’ll see it in every time zone with a live countdown, and you can copy it, share it or add it to your calendar.</div>'; list.innerHTML = ''; return; }
-  if (!sel || !st.events.some(e => e.id === sel)) sel = evs[0].id;
+  if (!sel || !evs.some(e => e.id === sel)) sel = evs[0].id;
   const ev = st.events.find(e => e.id === sel);
   d.innerHTML = `<section class="next"><div class="tag" id="d-tag"></div><h2 id="d-name"></h2><div class="when" id="d-when"></div><div class="who" id="d-who" hidden></div><div class="count" id="d-count"></div><div class="zones" id="d-zones"></div>
     <div class="acts"><button class="act" data-act="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span>Copy times</span></button>
@@ -228,9 +247,10 @@ function render() {
     <button class="act" data-act="edit">Edit</button><button class="act danger" data-act="del">Delete</button></div></section>`;
   $('#d-name').textContent = ev.name;
   if (ev.who) { const w = $('#d-who'), i = document.createElement('i'); i.textContent = ev.who[0]; w.hidden = false; w.append(i, ev.who); }
-  $('#d-when').textContent = `${dayIn(ev.t, local)}, ${timeIn(ev.t, local)} your time · set in ${zoneName(ev.tz)}`;
+  $('#d-when').textContent = ev.tba ? `${evDay(ev)} · ${ev.tn || 'Time TBA'}` : `${dayIn(ev.t, local)}, ${timeIn(ev.t, local)} your time · set in ${zoneName(ev.tz)}`;
   $('#d-zones').innerHTML = '';
-  st.zones.map(zoneById).filter(Boolean).forEach(([, label, tz, city]) => {
+  if (ev.tba) { const n = document.createElement('div'); n.className = 'tbanote'; n.textContent = 'The exact time isn\u2019t set yet, so this counts down to the start of the day. Tap Edit when you know the time.'; $('#d-zones').replaceWith(n); }
+  else st.zones.map(zoneById).filter(Boolean).forEach(([, label, tz, city]) => {
     const hr = +fmt(ev.t, tz, { hour: 'numeric', hourCycle: 'h23' }), z = document.createElement('div');
     if (hr < 7 || hr >= 22) { z.className = 'late'; z.title = 'Outside normal hours there'; }
     const s = document.createElement('small'); s.textContent = `${label} · ${city}`;
@@ -240,12 +260,12 @@ function render() {
   });
   list.innerHTML = '';
   if (evs.length > 1 || evs[0].id !== sel) evs.forEach(e => {
-    const row = document.createElement('div'); row.className = 'ev' + (e.t < Date.now() ? ' past' : ''); row.setAttribute('aria-current', String(e.id === sel));
+    const row = document.createElement('div'); row.className = 'ev' + (isPast(e) ? ' past' : ''); row.setAttribute('aria-current', String(e.id === sel));
     row.innerHTML = '<button class="open"><h3></h3><div class="sub"></div><div class="cd"></div></button>';
     row.querySelector('.open').dataset.id = e.id;
     row.querySelector('h3').textContent = e.name;
-    const sub = row.querySelector('.sub'); if (e.who) { const b = document.createElement('b'); b.textContent = e.who; sub.append(b, ' · '); } sub.append(`${dayIn(e.t, local)}, ${timeIn(e.t, local)} your time`);
-    row.querySelector('.cd').dataset.t = e.t; list.append(row);
+    const sub = row.querySelector('.sub'); if (e.who) { const b = document.createElement('b'); b.textContent = e.who; sub.append(b, ' · '); } sub.append(e.tba ? `${evDay(e)} · ${e.tn || 'Time TBA'}` : `${dayIn(e.t, local)}, ${timeIn(e.t, local)} your time`);
+    const cd = row.querySelector('.cd'); cd.dataset.t = e.t; if (e.tba) cd.dataset.b = '1'; list.append(row);
   });
   tick();
 }
@@ -255,26 +275,39 @@ function tick() {
   const ev = st.events.find(e => e.id === sel);
   if (ev && $('#d-count')) {
     const L = left(ev.t);
-    $('#d-tag').textContent = L.past ? 'LIFTED' : 'COUNTING DOWN';
+    $('#d-tag').textContent = ev.tba ? (isPast(ev) ? 'LIFT DAY HAS PASSED' : L.past ? 'LIFTS TODAY · TIME TBA' : 'COUNTING DOWN TO THE DAY') : L.past ? 'LIFTED' : 'COUNTING DOWN';
     $('#d-count').innerHTML = (L.past ? [] : [[L.days, 'days'], [L.h, 'hours'], [L.m, 'min'], [L.s, 'sec']]).map(([n, u]) => `<div><b>${String(n).padStart(2, '0')}</b><span>${u}</span></div>`).join('') || `<div><b>${L.short}</b><span>ago</span></div>`;
   }
-  document.querySelectorAll('.ev .cd').forEach(c => { const L = left(+c.dataset.t); c.innerHTML = `${L.short}<small>${L.past ? 'ago' : 'to go'}</small>`; });
+  document.querySelectorAll('.ev .cd').forEach(c => { const t = +c.dataset.t, L = left(t); c.innerHTML = c.dataset.b && L.past && now < t + 864e5 ? 'Today<small>time TBA</small>' : `${L.short}<small>${L.past ? 'ago' : 'to go'}</small>`; });
 }
 setInterval(tick, 1000);
 
+function renderFilters() {
+  const f = $('#filters'), count = w => st.events.filter(e => w === '-' ? !e.who : e.who === w).length;
+  const who = [...PEOPLE.filter(p => count(p)), ...(count('-') ? ['-'] : [])];
+  f.hidden = st.events.length < 2 || who.length < 2;
+  f.innerHTML = '';
+  [['', 'Everyone', st.events.length], ...who.map(w => [w, w === '-' ? 'Nobody yet' : w, count(w)])].forEach(([v, l, n]) => {
+    const b = document.createElement('button'); b.dataset.filter = v; b.setAttribute('aria-pressed', String((st.filter || '') === v));
+    const s = document.createElement('span'); s.textContent = n; b.append(l, s); f.append(b);
+  });
+}
+$('#filters').addEventListener('click', e => { const b = e.target.closest('[data-filter]'); if (!b) return; st.filter = b.dataset.filter; sel = null; save(); render(); });
 $('#list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) { sel = b.dataset.id; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
 $('#detail').addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const ev = st.events.find(x => x.id === sel); if (!ev) return;
   const a = b.dataset.act;
   if (a === 'copy' || a === 'share') {
-    const text = a === 'copy' ? line(ev) : location.origin + location.pathname + '#e=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ n: ev.name, t: ev.t, z: ev.tz, w: ev.who || '' })))));
+    const text = a === 'copy' ? line(ev) : location.origin + location.pathname + '#e=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ n: ev.name, t: ev.t, z: ev.tz, w: ev.who || '', b: ev.tba ? 1 : 0, tn: ev.tn || '' })))));
     try { await navigator.clipboard.writeText(text); b.classList.add('done'); const s = b.querySelector('span'), o = s.textContent; s.textContent = 'Copied'; setTimeout(() => { b.classList.remove('done'); s.textContent = o; }, 1600); }
     catch (err) { toast('Couldn’t copy here.'); }
   }
   if (a === 'ics') {
     const z = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const escI = s => s.replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AH Tools//Embargo Clock//EN', 'BEGIN:VEVENT', `UID:${ev.id}@ah-tools`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(ev.t)}`, `DTEND:${z(ev.t + 15 * 6e4)}`, `SUMMARY:${escI(ev.name + (ev.who ? ` (${ev.who})` : ''))}`, `DESCRIPTION:${escI(line(ev))}`, 'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', `DESCRIPTION:${escI(ev.name)} in 15 minutes`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const dd = ms => fmt(ms, ev.tz || local, { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/(\d+)\/(\d+)\/(\d+)/, '$3$1$2');
+    const when = ev.tba ? [`DTSTART;VALUE=DATE:${dd(ev.t)}`, `DTEND;VALUE=DATE:${dd(ev.t + 864e5 + 36e5)}`] : [`DTSTART:${z(ev.t)}`, `DTEND:${z(ev.t + 15 * 6e4)}`];
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AH Tools//Embargo Clock//EN', 'BEGIN:VEVENT', `UID:${ev.id}@ah-tools`, `DTSTAMP:${z(Date.now())}`, ...when, `SUMMARY:${escI(ev.name + (ev.who ? ` (${ev.who})` : ''))}`, `DESCRIPTION:${escI(line(ev))}`, 'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', `DESCRIPTION:${escI(ev.name)} in 15 minutes`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })), link = document.createElement('a');
     link.href = url; link.download = (ev.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'embargo') + '.ics'; document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000); toast('Calendar file saved. Open it to add the event with a 15-minute reminder.');
@@ -282,7 +315,8 @@ $('#detail').addEventListener('click', async e => {
   if (a === 'edit') {
     editing = ev.id; $('#name').value = ev.name; whoSel.value = PEOPLE.includes(ev.who) ? ev.who : ''; tzSel.value = opts.some(o => o[0] === ev.tz) ? ev.tz : local;
     $('#date').value = fmt(ev.t, tzSel.value, { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/(\d+)\/(\d+)\/(\d+)/, '$3-$1-$2');
-    $('#time').value = fmt(ev.t, tzSel.value, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    $('#time').value = ev.tba ? '' : fmt(ev.t, tzSel.value, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    $('#tba').checked = !!ev.tba; $('#time').disabled = !!ev.tba;
     $('#addlbl').textContent = 'Save changes'; $('#formh').textContent = 'Edit'; $('#cancel').hidden = false; preview(); $('#name').focus();
   }
   if (a === 'del') {
@@ -291,25 +325,37 @@ $('#detail').addEventListener('click', async e => {
   }
 });
 
-/* ---------- shared links ---------- */
-let incoming = null;
+/* ---------- shared links: one event (#e=) or a whole list (#import=) ---------- */
+let incoming = [];
+const fromShare = d => (d && typeof d.n === 'string' && isFinite(d.t)) ? { name: d.n.slice(0, 140), t: +d.t, tz: typeof d.z === 'string' ? d.z : local, who: PEOPLE.includes(d.w) ? d.w : '', tba: !!d.b, tn: typeof d.tn === 'string' ? d.tn.slice(0, 60) : '' } : null;
 try {
-  const m = location.hash.match(/^#e=(.+)$/);
+  const m = location.hash.match(/^#(e|import)=(.+)$/);
   if (m) {
-    const d = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
-    if (typeof d.n === 'string' && isFinite(d.t)) incoming = { name: d.n.slice(0, 140), t: +d.t, tz: typeof d.z === 'string' ? d.z : local, who: PEOPLE.includes(d.w) ? d.w : '' };
+    const d = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[2])))));
+    incoming = (Array.isArray(d) ? d : [d]).slice(0, 300).map(fromShare).filter(Boolean);
     history.replaceState(null, '', location.pathname);
   }
 } catch (e) {}
-if (incoming) {
-  const dup = st.events.find(e => e.name === incoming.name && e.t === incoming.t);
-  if (dup) sel = dup.id;
-  else { $('#banner').hidden = false; $('#bannertxt').textContent = `Shared with you: ${incoming.name}${incoming.who ? ` (${incoming.who})` : ''}, ${dayIn(incoming.t, local)} at ${timeIn(incoming.t, local)} your time.`; }
+const same = (a, b) => a.name === b.name && a.t === b.t;
+const fresh = incoming.filter(i => !st.events.some(e => same(e, i)));
+if (incoming.length === 1 && !fresh.length) sel = st.events.find(e => same(e, incoming[0])).id;
+else if (fresh.length === 1 && incoming.length === 1) { const i = fresh[0]; $('#banner').hidden = false; $('#bannertxt').textContent = `Shared with you: ${i.name}${i.who ? ` (${i.who})` : ''}, ${i.tba ? evDay(i) + ', time TBA' : `${dayIn(i.t, local)} at ${timeIn(i.t, local)} your time`}.`; }
+else if (incoming.length > 1) {
+  $('#banner').hidden = false;
+  $('#bannertxt').textContent = fresh.length ? `${fresh.length} embargo${fresh.length > 1 ? 'es' : ''} ready to add${incoming.length > fresh.length ? ` (${incoming.length - fresh.length} already on your list)` : ''}.` : `All ${incoming.length} shared embargoes are already on your list.`;
+  $('#bannerok').textContent = 'Add all'; $('#bannerok').hidden = !fresh.length;
 }
-$('#bannerok').addEventListener('click', () => { if (!incoming) return; const ev = { ...incoming, id: 'e' + Date.now().toString(36) }; st.events.push(ev); sel = ev.id; save(); $('#banner').hidden = true; render(); toast('Added ' + ev.name); });
+$('#bannerok').addEventListener('click', () => {
+  if (!fresh.length) return;
+  const base = Date.now();
+  fresh.forEach((i, n) => st.events.push({ ...i, id: 'e' + (base + n).toString(36) }));
+  sel = null; st.filter = ''; save(); $('#banner').hidden = true; render();
+  toast(fresh.length > 1 ? `Added ${fresh.length} embargoes` : 'Added ' + fresh[0].name);
+  fresh.length = 0;
+});
 
 let tt; function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2800); }
-addEventListener('hashchange', () => { if (/^#e=/.test(location.hash)) location.reload(); });
+addEventListener('hashchange', () => { if (/^#(e|import)=/.test(location.hash)) location.reload(); });
 renderZones(); render(); preview();
 }
 </script>
