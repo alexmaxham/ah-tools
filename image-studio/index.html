@@ -688,7 +688,7 @@ function drawDeal(c, o, it) {
   const ww = c.measureText(was).width; c.fillRect(X, 1235 - 22, ww, 5);
   c.fillStyle = RED; c.beginPath(); c.arc(X + ww + 44, 1235 - 22, 9, 0, 7); c.fill();
   c.font = '700 64px Roboto, sans-serif'; c.fillStyle = '#fff'; c.fillText(save, X + ww + 88, 1235);
-  if (A.logo) { const lw = 400, lh = lw * A.logo.height / A.logo.width; c.drawImage(A.logo, R - lw, H - 150 - lh, lw, lh); }
+  if (A.icon) { const lw = 230, lh = lw * A.icon.height / A.icon.width; c.drawImage(A.icon, R - lw, H - 150 - lh, lw, lh); }   // red AH mark, bottom right
 }
 function specOf(o, k) { const sp = (o.specs ||= {}); return sp[k] ||= { a: '', b: '', win: '' }; }
 function specRows(o, vs) {
