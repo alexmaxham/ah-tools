@@ -46,6 +46,9 @@ input:focus,select:focus{border-color:var(--mute);outline:none}
 .next .tag{font:800 12px Archivo,sans-serif;letter-spacing:.14em;color:var(--red2)}
 .next h2{font-size:28px;line-height:1.15;margin:6px 0 2px}
 .next .when{color:var(--dim)}
+.who{display:inline-flex;align-items:center;gap:6px;margin-top:10px;background:#0009;border:1px solid #ffffff1f;border-radius:20px;padding:4px 12px 4px 6px;font:600 14px Archivo,sans-serif}
+.who i{width:24px;height:24px;border-radius:50%;background:var(--red);display:grid;place-items:center;font:800 12px Archivo,sans-serif;font-style:normal;color:#fff}
+.ev .sub b{color:var(--ink);font-weight:500}
 .count{display:flex;gap:12px;margin:20px 0 6px;flex-wrap:wrap}
 .count div{background:#0009;border:1px solid #ffffff14;border-radius:14px;padding:10px 14px;min-width:86px;text-align:center}
 .count b{display:block;font:900 40px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
@@ -93,6 +96,8 @@ input:focus,select:focus{border-color:var(--mute);outline:none}
       <h2 id="formh">Add an embargo or launch</h2>
       <label class="lbl" for="name">What is it?</label>
       <input type="text" id="name" placeholder="e.g. Galaxy S27 review embargo">
+      <label class="lbl" for="who">Who's covering it</label>
+      <select id="who"></select>
       <div class="pair" style="margin-top:12px">
         <div><label class="lbl" for="date" style="margin-top:0">Date</label><input type="date" id="date"></div>
         <div><label class="lbl" for="time" style="margin-top:0">Time</label><input type="time" id="time" step="60"></div>
@@ -135,6 +140,11 @@ const ZONES = [
   ['hk', 'HK', 'Asia/Hong_Kong', 'Hong Kong'], ['jp', 'Japan', 'Asia/Tokyo', 'Tokyo'], ['kr', 'Korea', 'Asia/Seoul', 'Seoul'], ['au', 'Sydney', 'Australia/Sydney', 'Sydney']
 ];
 const zoneById = id => ZONES.find(z => z[0] === id);
+const PEOPLE = ['Alex', 'Kris', 'Justin', 'Jean', 'Tyler', 'Sai'];
+const whoSel = $('#who');
+whoSel.innerHTML = '<option value="">Nobody yet</option>' + PEOPLE.map(p => `<option>${p}</option>`).join('');
+whoSel.value = PEOPLE.includes(st.lastWho) ? st.lastWho : '';
+whoSel.addEventListener('change', () => { st.lastWho = whoSel.value; save(); });
 
 // wall-clock time in a zone -> UTC milliseconds (two passes handle DST edges)
 function offsetAt(ms, tz) {
@@ -160,7 +170,7 @@ function left(ms) {
 function line(ev) {
   const parts = st.zones.map(zoneById).filter(Boolean).map(([, label, tz]) => `${timeIn(ev.t, tz)} ${label}`);
   const firstTz = (zoneById(st.zones[0]) || ZONES[3])[2];
-  return `${ev.name}: ${dayIn(ev.t, firstTz)}, ${parts.join(' / ')}`;
+  return `${ev.name}${ev.who ? ` (${ev.who})` : ''}: ${dayIn(ev.t, firstTz)}, ${parts.join(' / ')}`;
 }
 
 /* ---------- form ---------- */
@@ -172,7 +182,7 @@ let editing = null;
 function formEvent() {
   const name = $('#name').value.trim(), date = $('#date').value, time = $('#time').value;
   if (!date || !time) return null;
-  return { name: name || 'Embargo', t: zonedToUtc(date, time, tzSel.value), tz: tzSel.value };
+  return { name: name || 'Embargo', t: zonedToUtc(date, time, tzSel.value), tz: tzSel.value, who: whoSel.value };
 }
 function preview() {
   const ev = formEvent(), p = $('#preview');
@@ -183,7 +193,7 @@ function preview() {
 }
 ['name', 'date', 'time'].forEach(id => $('#' + id).addEventListener('input', preview));
 tzSel.addEventListener('change', () => { st.lastTz = tzSel.value; save(); preview(); });
-function clearForm() { $('#name').value = ''; $('#date').value = ''; $('#time').value = ''; editing = null; $('#addlbl').textContent = 'Add'; $('#formh').textContent = 'Add an embargo or launch'; $('#cancel').hidden = true; preview(); }
+function clearForm() { whoSel.value = PEOPLE.includes(st.lastWho) ? st.lastWho : ''; $('#name').value = ''; $('#date').value = ''; $('#time').value = ''; editing = null; $('#addlbl').textContent = 'Add'; $('#formh').textContent = 'Add an embargo or launch'; $('#cancel').hidden = true; preview(); }
 $('#add').addEventListener('click', () => {
   const ev = formEvent(); if (!ev) { toast('Pick a date and a time first.'); (!$('#date').value ? $('#date') : $('#time')).focus(); return; }
   if (editing) { Object.assign(st.events.find(e => e.id === editing), ev); sel = editing; toast('Updated'); }
@@ -211,12 +221,13 @@ function render() {
   if (!evs.length) { d.innerHTML = '<div class="card empty"><h2>No embargoes yet</h2>Add one on the left. You’ll see it in every time zone with a live countdown, and you can copy it, share it or add it to your calendar.</div>'; list.innerHTML = ''; return; }
   if (!sel || !st.events.some(e => e.id === sel)) sel = evs[0].id;
   const ev = st.events.find(e => e.id === sel);
-  d.innerHTML = `<section class="next"><div class="tag" id="d-tag"></div><h2 id="d-name"></h2><div class="when" id="d-when"></div><div class="count" id="d-count"></div><div class="zones" id="d-zones"></div>
+  d.innerHTML = `<section class="next"><div class="tag" id="d-tag"></div><h2 id="d-name"></h2><div class="when" id="d-when"></div><div class="who" id="d-who" hidden></div><div class="count" id="d-count"></div><div class="zones" id="d-zones"></div>
     <div class="acts"><button class="act" data-act="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span>Copy times</span></button>
     <button class="act" data-act="share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span>Copy share link</span></button>
     <button class="act" data-act="ics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Add to calendar</span></button>
     <button class="act" data-act="edit">Edit</button><button class="act danger" data-act="del">Delete</button></div></section>`;
   $('#d-name').textContent = ev.name;
+  if (ev.who) { const w = $('#d-who'), i = document.createElement('i'); i.textContent = ev.who[0]; w.hidden = false; w.append(i, ev.who); }
   $('#d-when').textContent = `${dayIn(ev.t, local)}, ${timeIn(ev.t, local)} your time · set in ${zoneName(ev.tz)}`;
   $('#d-zones').innerHTML = '';
   st.zones.map(zoneById).filter(Boolean).forEach(([, label, tz, city]) => {
@@ -233,7 +244,7 @@ function render() {
     row.innerHTML = '<button class="open"><h3></h3><div class="sub"></div><div class="cd"></div></button>';
     row.querySelector('.open').dataset.id = e.id;
     row.querySelector('h3').textContent = e.name;
-    row.querySelector('.sub').textContent = `${dayIn(e.t, local)}, ${timeIn(e.t, local)} your time`;
+    const sub = row.querySelector('.sub'); if (e.who) { const b = document.createElement('b'); b.textContent = e.who; sub.append(b, ' · '); } sub.append(`${dayIn(e.t, local)}, ${timeIn(e.t, local)} your time`);
     row.querySelector('.cd').dataset.t = e.t; list.append(row);
   });
   tick();
@@ -256,20 +267,20 @@ $('#detail').addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const ev = st.events.find(x => x.id === sel); if (!ev) return;
   const a = b.dataset.act;
   if (a === 'copy' || a === 'share') {
-    const text = a === 'copy' ? line(ev) : location.origin + location.pathname + '#e=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ n: ev.name, t: ev.t, z: ev.tz })))));
+    const text = a === 'copy' ? line(ev) : location.origin + location.pathname + '#e=' + encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ n: ev.name, t: ev.t, z: ev.tz, w: ev.who || '' })))));
     try { await navigator.clipboard.writeText(text); b.classList.add('done'); const s = b.querySelector('span'), o = s.textContent; s.textContent = 'Copied'; setTimeout(() => { b.classList.remove('done'); s.textContent = o; }, 1600); }
     catch (err) { toast('Couldn’t copy here.'); }
   }
   if (a === 'ics') {
     const z = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const escI = s => s.replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AH Tools//Embargo Clock//EN', 'BEGIN:VEVENT', `UID:${ev.id}@ah-tools`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(ev.t)}`, `DTEND:${z(ev.t + 15 * 6e4)}`, `SUMMARY:${escI(ev.name)}`, `DESCRIPTION:${escI(line(ev))}`, 'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', `DESCRIPTION:${escI(ev.name)} in 15 minutes`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AH Tools//Embargo Clock//EN', 'BEGIN:VEVENT', `UID:${ev.id}@ah-tools`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(ev.t)}`, `DTEND:${z(ev.t + 15 * 6e4)}`, `SUMMARY:${escI(ev.name + (ev.who ? ` (${ev.who})` : ''))}`, `DESCRIPTION:${escI(line(ev))}`, 'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', `DESCRIPTION:${escI(ev.name)} in 15 minutes`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })), link = document.createElement('a');
     link.href = url; link.download = (ev.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'embargo') + '.ics'; document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000); toast('Calendar file saved. Open it to add the event with a 15-minute reminder.');
   }
   if (a === 'edit') {
-    editing = ev.id; $('#name').value = ev.name; tzSel.value = opts.some(o => o[0] === ev.tz) ? ev.tz : local;
+    editing = ev.id; $('#name').value = ev.name; whoSel.value = PEOPLE.includes(ev.who) ? ev.who : ''; tzSel.value = opts.some(o => o[0] === ev.tz) ? ev.tz : local;
     $('#date').value = fmt(ev.t, tzSel.value, { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/(\d+)\/(\d+)\/(\d+)/, '$3-$1-$2');
     $('#time').value = fmt(ev.t, tzSel.value, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     $('#addlbl').textContent = 'Save changes'; $('#formh').textContent = 'Edit'; $('#cancel').hidden = false; preview(); $('#name').focus();
@@ -286,14 +297,14 @@ try {
   const m = location.hash.match(/^#e=(.+)$/);
   if (m) {
     const d = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
-    if (typeof d.n === 'string' && isFinite(d.t)) incoming = { name: d.n.slice(0, 140), t: +d.t, tz: typeof d.z === 'string' ? d.z : local };
+    if (typeof d.n === 'string' && isFinite(d.t)) incoming = { name: d.n.slice(0, 140), t: +d.t, tz: typeof d.z === 'string' ? d.z : local, who: PEOPLE.includes(d.w) ? d.w : '' };
     history.replaceState(null, '', location.pathname);
   }
 } catch (e) {}
 if (incoming) {
   const dup = st.events.find(e => e.name === incoming.name && e.t === incoming.t);
   if (dup) sel = dup.id;
-  else { $('#banner').hidden = false; $('#bannertxt').textContent = `Shared with you: ${incoming.name}, ${dayIn(incoming.t, local)} at ${timeIn(incoming.t, local)} your time.`; }
+  else { $('#banner').hidden = false; $('#bannertxt').textContent = `Shared with you: ${incoming.name}${incoming.who ? ` (${incoming.who})` : ''}, ${dayIn(incoming.t, local)} at ${timeIn(incoming.t, local)} your time.`; }
 }
 $('#bannerok').addEventListener('click', () => { if (!incoming) return; const ev = { ...incoming, id: 'e' + Date.now().toString(36) }; st.events.push(ev); sel = ev.id; save(); $('#banner').hidden = true; render(); toast('Added ' + ev.name); });
 
