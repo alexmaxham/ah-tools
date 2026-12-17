@@ -724,13 +724,12 @@ function drawSpecs(c, W, H, o, items) {
   c.fillStyle = dark ? INK : PAPER; c.fillRect(0, 0, W, H);
   if (dark) { const g = c.createRadialGradient(W * .85, 0, 0, W * .85, 0, W * .7); g.addColorStop(0, 'rgba(230,35,42,.22)'); g.addColorStop(1, 'rgba(230,35,42,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
   const title = (o.title || '').trim() || (vs ? `${o.a} vs ${o.b}` : `${o.a} specs`);
-  const logoW = (dark ? 210 : 92) * u, room = W - pad * 2 - logoW - 40 * u;
+  const logoW = 104 * u, room = W - pad * 2 - logoW - 40 * u;   // the red AH mark on both designs
   const T = fitTitle(c, title, room, 2, 58 * u, 38 * u, 800), tfs = T.fs, tlh = tfs * 1.08;
   c.fillStyle = fg; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   T.lines.forEach((l, i) => c.fillText(l, pad, pad + tfs * .82 + i * tlh));
   const my = pad + tfs * .45;   // logo lines up with the first title line
-  if (dark && A.logo) { const lh = logoW * A.logo.height / A.logo.width; c.drawImage(A.logo, W - pad - logoW, my - lh / 2, logoW, lh); }
-  else if (A.icon) { const ih = logoW * A.icon.height / A.icon.width; c.drawImage(A.icon, W - pad - logoW, my - ih / 2, logoW, ih); }
+  if (A.icon) { const ih = logoW * A.icon.height / A.icon.width; c.drawImage(A.icon, W - pad - logoW, my - ih / 2, logoW, ih); }
   const ul = pad + tfs * 1.25 + (T.lines.length - 1) * tlh;
   c.fillStyle = RED; c.fillRect(pad, ul, 90 * u, 7 * u);
   const top = ul + 44 * u, rows = specRows(o, vs), n = Math.max(1, rows.length);
