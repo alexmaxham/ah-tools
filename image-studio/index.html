@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AH Image Studio</title>
-<meta name="claude:search" content="A dark, studio-style image editor for Android Headlines that runs in the browser on phones, tablets and computers. It makes featured images with the AH logo or Editors' Choice badge, resizes photos to every social size at once, adds headlines and tags, frames screenshots in drawn or uploaded phone frames, builds camera comparisons, spec cards and deal graphics. Saves to a size target, to the device or to Google Drive. Similar to a lightweight Canva.">
+<meta name="claude:search" content="A dark, studio-style image editor for Android Headlines that runs in the browser on phones, tablets and computers. It makes featured images with the AH logo or Editors' Choice badge, resizes photos to every social size at once, adds headlines and tags, frames screenshots in drawn or uploaded phone frames, builds camera comparisons, deal graphics and spec cards with a field for each spec (display, processor, RAM, storage, cameras, battery, charging, colours, price). Saves to a size target, to the device or to Google Drive. Similar to a lightweight Canva.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
@@ -129,6 +129,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--mute);outline:none}
 .ghost{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:40px;padding:6px 12px;color:var(--dim);font-size:13.5px}
 .ghost:hover{color:var(--ink)}
 .saveline{display:flex;gap:8px;margin-top:8px}
+.spec{margin-top:12px}
+.spec:first-of-type{margin-top:0}
+.spec-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--dim);margin-bottom:6px;min-height:30px}
+.win{display:flex;align-items:center;gap:4px}
+.win span{font-size:12px;color:var(--mute);margin-right:2px}
+.win button{width:36px;height:30px;border-radius:8px;border:1px solid var(--line2);background:var(--bg);color:var(--dim);font:600 13px Archivo,sans-serif;padding:0}
+.win button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
 
 .export{border-top:1px solid var(--line);padding:12px 20px;padding-bottom:max(12px,env(safe-area-inset-bottom));display:grid;gap:8px;background:#141417}
 .opts{display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px}
@@ -381,14 +388,18 @@ const ICON = {
   deal: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>'
 };
 const TEXT_DEF = { txt: '', tag: '', tstyle: 'fade', tpos: 'bottom', tsize: 6 };
-const SAMPLE_SPECS = `Display: 6.9-inch AMOLED, 120Hz | 6.8-inch OLED, 120Hz
-Processor: Snapdragon 8 Elite | Tensor G6
-RAM: 12GB | *16GB
-Storage: 256GB to 1TB | 128GB to 1TB
-Main camera: *200MP | 50MP
-Battery: 5,000mAh | *5,200mAh
-Charging: *45W wired | 37W wired
-Price: $1,299 | *$1,099`;
+const SPEC_FIELDS = [['display', 'Display'], ['processor', 'Processor'], ['ram', 'RAM'], ['storage', 'Storage'], ['cameras', 'Cameras'], ['battery', 'Battery'], ['charging', 'Charging'], ['colors', 'Colors'], ['price', 'Price']];
+const SAMPLE_SPECS = {
+  display: { a: '6.9-inch AMOLED, 120Hz', b: '6.8-inch OLED, 120Hz', win: '' },
+  processor: { a: 'Snapdragon 8 Elite', b: 'Tensor G6', win: '' },
+  ram: { a: '12GB', b: '16GB', win: 'b' },
+  storage: { a: '256GB to 1TB', b: '128GB to 1TB', win: '' },
+  cameras: { a: '200MP main, 50MP ultrawide, 50MP 5x', b: '50MP main, 48MP ultrawide, 48MP 5x', win: 'a' },
+  battery: { a: '5,000mAh', b: '5,200mAh', win: 'b' },
+  charging: { a: '45W wired', b: '37W wired', win: 'a' },
+  colors: { a: 'Black, Silver, Blue', b: 'Obsidian, Porcelain, Jade', win: '' },
+  price: { a: '$1,299', b: '$1,099', win: 'b' }
+};
 
 // which crop a picture uses: Resize keeps one per size
 function vOf(it, o, toolId) {
@@ -548,13 +559,13 @@ const TOOLS = [
 },
 {
   id: 'specs', name: 'Specs', title: 'Specs card',
-  blurb: 'A branded spec sheet for reviews and versus posts. One spec per line; put a * in front of the better value to mark it in red.',
+  blurb: 'A branded spec sheet for reviews and versus posts. Fill in the specs you want; empty ones are left off. Tap A or B to mark the better value in red.',
   batch: false, pan: false, fmt: 'png', defName: '', max: 2, noImg: true,
   empty: ['', ''],
-  def: { mode: 'vs', a: 'Galaxy S26 Ultra', b: 'Pixel 11 Pro', title: '', rows: SAMPLE_SPECS, canvas: 'featured', theme: 'ink', cut: true },
+  def: { mode: 'vs', a: 'Galaxy S26 Ultra', b: 'Pixel 11 Pro', title: '', specs: SAMPLE_SPECS, canvas: 'featured', theme: 'ink', cut: true },
   size: o => presetSize(o.canvas, o),
   panel: o => sec('Phones', seg('mode', [['vs', 'Versus'], ['single', 'One phone']]) + `<div class="${o.mode === 'vs' ? 'pair ' : ''}row"><div><div class="lbl">${o.mode === 'vs' ? 'Phone A' : 'Phone'}</div><input type="text" data-k="a" value="${esc(o.a)}"></div>${o.mode === 'vs' ? `<div><div class="lbl">Phone B</div><input type="text" data-k="b" value="${esc(o.b)}"></div>` : ''}</div><div class="row"><div class="lbl">Title <span>optional</span></div><input type="text" data-k="title" value="${esc(o.title)}" placeholder="${esc(o.mode === 'vs' ? o.a + ' vs ' + o.b : o.a + ' specs')}"></div><div class="hint">Add a product photo for each phone in the strip below (optional, ${o.mode === 'vs' ? 'A then B' : 'one'}).</div>`)
-    + sec(`Specs <small>Label: ${o.mode === 'vs' ? 'A value | B value' : 'value'}</small>`, `<textarea data-k="rows" id="rows" aria-label="Spec rows" spellcheck="false">${esc(o.rows)}</textarea><div class="hint">Sample specs to show the layout. Replace them with the real ones.</div>`)
+    + sec('Specs <small>Leave a spec empty to hide it</small>', SPEC_FIELDS.map(([k, l]) => { const v = specOf(o, k); return `<div class="spec"><div class="spec-h"><label for="sp-${k}-a">${l}</label>${o.mode === 'vs' ? `<div class="win" role="group" aria-label="Better ${l}"><span>Better</span><button data-win="${k}" data-v="a" aria-pressed="${v.win === 'a'}">A</button><button data-win="${k}" data-v="b" aria-pressed="${v.win === 'b'}">B</button></div>` : ''}</div><div class="${o.mode === 'vs' ? 'pair' : ''}"><input type="text" id="sp-${k}-a" data-spec="${k}" data-side="a" value="${esc(v.a)}" placeholder="${o.mode === 'vs' ? esc(o.a || 'Phone A') : ''}" aria-label="${l}${o.mode === 'vs' ? ', ' + esc(o.a || 'phone A') : ''}">${o.mode === 'vs' ? `<input type="text" id="sp-${k}-b" data-spec="${k}" data-side="b" value="${esc(v.b)}" placeholder="${esc(o.b || 'Phone B')}" aria-label="${l}, ${esc(o.b || 'phone B')}">` : ''}</div></div>`; }).join('') + '<div class="hint">The specs filled in now are samples to show the layout. Replace them with the real ones.</div>')
     + sec('Look', seg('theme', [['ink', 'Ink'], ['paper', 'Paper']]) + `<div class="row">${tog('cut', 'Remove white behind product photos')}</div><div class="row">${sizeCards('canvas', PRESETS.filter(p => ['featured', 'wide', 'portrait', 'square'].includes(p[0])))}</div>`),
   draw(c, W, H, o, items) { drawSpecs(c, W, H, o, items); },
   regions: () => [],
@@ -679,12 +690,28 @@ function drawDeal(c, o, it) {
   c.font = '700 64px Roboto, sans-serif'; c.fillStyle = '#fff'; c.fillText(save, X + ww + 88, 1235);
   if (A.logo) { const lw = 400, lh = lw * A.logo.height / A.logo.width; c.drawImage(A.logo, R - lw, H - 150 - lh, lw, lh); }
 }
-function parseSpecs(txt, vs) {
-  return txt.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 14).map(l => {
-    const i = l.indexOf(':'); const label = i > 0 ? l.slice(0, i).trim() : ''; const rest = i > 0 ? l.slice(i + 1) : l;
-    const vals = rest.split('|').map(v => v.trim()); if (vs) while (vals.length < 2) vals.push('');
-    return { label, vals: (vs ? vals.slice(0, 2) : vals.slice(0, 1)).map(v => ({ t: v.replace(/^\*/, '').trim(), win: v.startsWith('*') })) };
-  });
+function specOf(o, k) { const sp = (o.specs ||= {}); return sp[k] ||= { a: '', b: '', win: '' }; }
+function specRows(o, vs) {
+  return SPEC_FIELDS.map(([k, label]) => {
+    const v = specOf(o, k), a = (v.a || '').trim(), b = (v.b || '').trim();
+    if (vs ? !a && !b : !a) return null;
+    return { label, vals: vs ? [{ t: a, win: v.win === 'a' }, { t: b, win: v.win === 'b' }] : [{ t: a, win: false }] };
+  }).filter(Boolean);
+}
+// wraps a title into at most n lines, shrinking the font until every word fits
+function fitTitle(c, s, max, n, big, small, weight) {
+  for (let fs = big; fs >= small; fs -= 2) {
+    c.font = `${weight} ${fs}px Archivo, sans-serif`;
+    const words = s.split(/\s+/).filter(Boolean), lines = []; let line = '';
+    for (const w of words) { const t = line ? line + ' ' + w : w; if (c.measureText(t).width <= max || !line) line = t; else { lines.push(line); line = w; } }
+    if (line) lines.push(line);
+    if (lines.length === 1 && c.measureText(lines[0]).width <= max) return { fs, lines };
+    const vs = s.match(/^(.+?\svs\.?)\s+(.+)$/i);   // "A vs B" breaks after "vs"
+    if (n >= 2 && vs && c.measureText(vs[1]).width <= max && c.measureText(vs[2]).width <= max) return { fs, lines: [vs[1], vs[2]] };
+    if (lines.length <= n && lines.every(l => c.measureText(l).width <= max)) return { fs, lines };
+  }
+  c.font = `${weight} ${small}px Archivo, sans-serif`;
+  return { fs: small, lines: wrap(c, s, max, n) };
 }
 function valueText(c, s, x, y, max, fs, align, weight) {
   c.font = `${weight} ${fs}px Roboto, sans-serif`; const lines = wrap(c, s, max, 2);
@@ -697,12 +724,16 @@ function drawSpecs(c, W, H, o, items) {
   c.fillStyle = dark ? INK : PAPER; c.fillRect(0, 0, W, H);
   if (dark) { const g = c.createRadialGradient(W * .85, 0, 0, W * .85, 0, W * .7); g.addColorStop(0, 'rgba(230,35,42,.22)'); g.addColorStop(1, 'rgba(230,35,42,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
   const title = (o.title || '').trim() || (vs ? `${o.a} vs ${o.b}` : `${o.a} specs`);
-  const tfs = 58 * u; c.font = `800 ${tfs}px Archivo, sans-serif`; c.fillStyle = fg; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-  const logoW = 210 * u; c.fillText(fit(c, title, W - pad * 2 - logoW - 30 * u), pad, pad + tfs * .82);
-  if (dark && A.logo) { const lh = logoW * A.logo.height / A.logo.width; c.drawImage(A.logo, W - pad - logoW, pad + tfs * .45 - lh / 2, logoW, lh); }
-  else if (A.icon) { const iw = 92 * u, ih = iw * A.icon.height / A.icon.width; c.drawImage(A.icon, W - pad - iw, pad + tfs * .45 - ih / 2, iw, ih); }
-  c.fillStyle = RED; c.fillRect(pad, pad + tfs * 1.25, 90 * u, 7 * u);
-  const top = pad + tfs * 1.25 + 44 * u, rows = parseSpecs(o.rows || '', vs), n = Math.max(1, rows.length);
+  const logoW = (dark ? 210 : 92) * u, room = W - pad * 2 - logoW - 40 * u;
+  const T = fitTitle(c, title, room, 2, 58 * u, 38 * u, 800), tfs = T.fs, tlh = tfs * 1.08;
+  c.fillStyle = fg; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  T.lines.forEach((l, i) => c.fillText(l, pad, pad + tfs * .82 + i * tlh));
+  const my = pad + tfs * .45;   // logo lines up with the first title line
+  if (dark && A.logo) { const lh = logoW * A.logo.height / A.logo.width; c.drawImage(A.logo, W - pad - logoW, my - lh / 2, logoW, lh); }
+  else if (A.icon) { const ih = logoW * A.icon.height / A.icon.width; c.drawImage(A.icon, W - pad - logoW, my - ih / 2, logoW, ih); }
+  const ul = pad + tfs * 1.25 + (T.lines.length - 1) * tlh;
+  c.fillStyle = RED; c.fillRect(pad, ul, 90 * u, 7 * u);
+  const top = ul + 44 * u, rows = specRows(o, vs), n = Math.max(1, rows.length);
   const cw = W - pad * 2;
   const img = (it) => it ? (o.cut ? cutout(it) : it.img) : null;
   if (vs) {
@@ -793,7 +824,7 @@ function presetSec() {
 const KEY = 'ah-image-studio-v1';
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
 const S = { tool: TOOLS.some(t => t.id === saved.tool) ? saved.tool : 'featured', opt: {}, items: {}, sel: {}, names: saved.names || {}, fmts: saved.fmts || {}, targets: saved.targets || {}, presets: saved.presets || {}, drive: saved.drive || null };
-for (const t of TOOLS) { S.opt[t.id] = Object.assign({}, t.def, (saved.opt || {})[t.id]); S.items[t.id] = []; S.sel[t.id] = 0; }
+for (const t of TOOLS) { S.opt[t.id] = Object.assign(JSON.parse(JSON.stringify(t.def)), (saved.opt || {})[t.id]); S.items[t.id] = []; S.sel[t.id] = 0; }
 const tool = () => T(S.tool), O = () => S.opt[S.tool], items = () => S.items[S.tool], cur = () => items()[S.sel[S.tool]];
 function view() { const t = tool(); if (!t.pan || !items().length) return null; return vOf(cur(), O(), t.id); }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ tool: S.tool, opt: S.opt, names: S.names, fmts: S.fmts, targets: S.targets, presets: S.presets, drive: S.drive })); } catch (e) {} };
@@ -1059,10 +1090,11 @@ $('#tools').addEventListener('click', e => { const b = e.target.closest('[data-t
 $('#insp').addEventListener('click', e => {
   const b = e.target.closest('[data-seg]'); if (b) { remember(); const k = b.dataset.seg, v = b.dataset.v; O()[k] = typeof tool().def[k] === 'number' ? +v : v; persist(); renderPanel(); renderExport(); draw(); return; }
   const mu = e.target.closest('[data-multi]'); if (mu) { remember(); const o = O(), id = mu.dataset.multi; o.sizes = o.sizes.includes(id) ? o.sizes.filter(s => s !== id) : [...o.sizes, id]; persist(); renderPanel(); renderExport(); draw(); return; }
+  const wb = e.target.closest('[data-win]'); if (wb) { remember(); const v = specOf(O(), wb.dataset.win); v.win = v.win === wb.dataset.v ? '' : wb.dataset.v; persist(); renderPanel(); draw(); return; }
   const fr = e.target.closest('[data-frame]'); if (fr) { remember(); O().frameId = fr.dataset.frame; persist(); renderPanel(); draw(); return; }
   const df = e.target.closest('[data-delframe]'); if (df) { const id = df.dataset.delframe; FR = FR.filter(f => f.id !== id); idb.del(id).catch(() => {}); if (O().frameId === id) O().frameId = ''; persist(); renderPanel(); draw(); return; }
   if (e.target.closest('#addframe')) { $('#framefile').click(); return; }
-  const pr = e.target.closest('[data-preset]'); if (pr) { const p = (S.presets[S.tool] || [])[+pr.dataset.preset]; if (p) { remember(); S.opt[S.tool] = Object.assign({}, tool().def, JSON.parse(JSON.stringify(p.o))); persist(); renderPanel(); renderExport(); draw(); toast('Applied ' + p.name); } return; }
+  const pr = e.target.closest('[data-preset]'); if (pr) { const p = (S.presets[S.tool] || [])[+pr.dataset.preset]; if (p) { remember(); S.opt[S.tool] = Object.assign(JSON.parse(JSON.stringify(tool().def)), JSON.parse(JSON.stringify(p.o))); persist(); renderPanel(); renderExport(); draw(); toast('Applied ' + p.name); } return; }
   const dp = e.target.closest('[data-delpreset]'); if (dp) { (S.presets[S.tool] || []).splice(+dp.dataset.delpreset, 1); persist(); renderPanel(); return; }
   if (e.target.closest('#psave')) { savePreset(); return; }
   if (e.target.closest('#recenter')) { remember(); const v = view(); if (v) { v.z = 1; v.px = v.py = .5; } renderPanel(); draw(); }
@@ -1078,6 +1110,7 @@ $('#insp').addEventListener('input', e => {
   const el = e.target;
   if (el.id === 'pname') return;
   if (el.id === 'zoom') { remember(); const v = view(); if (v) v.z = +el.value; $('#zv').textContent = Math.round(el.value * 100) + '%'; draw(); return; }
+  if (el.dataset.spec) { remember(); specOf(O(), el.dataset.spec)[el.dataset.side] = el.value; persist(); draw(); return; }
   if (el.dataset.color) { remember(); O()[el.dataset.ck] = el.value; O()[el.dataset.color] = 'custom'; persist(); draw(); return; }
   const k = el.dataset.k; if (!k) return; remember();
   const o = O();
