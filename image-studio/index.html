@@ -736,10 +736,39 @@ function fitTitle(c, s, max, n, big, small, weight) {
   c.font = `${weight} ${small}px Archivo, sans-serif`;
   return { fs: small, lines: wrap(c, s, max, n) };
 }
-function valueText(c, s, x, y, max, fs, align, weight) {
-  c.font = `${weight} ${fs}px Roboto, sans-serif`; const lines = wrap(c, s, max, 2);
-  c.textAlign = align; c.textBaseline = 'middle';
-  const lh = fs * 1.18; lines.forEach((l, i) => c.fillText(l, x, y + (i - (lines.length - 1) / 2) * lh));
+// wraps without ever cutting text off; a single word wider than the column is split
+function wrapAll(c, s, max) {
+  const lines = []; let line = '';
+  for (let w of s.replace(/(\d)\s+([×x])\s+(?=\d)/g, '$1\u00a0$2\u00a0').split(/[ \t\n]+/).filter(Boolean)) {   // keeps 2364 × 1728 together
+    const t = line ? line + ' ' + w : w;
+    if (c.measureText(t).width <= max) { line = t; continue; }
+    if (line) lines.push(line);
+    while (w.length > 1 && c.measureText(w).width > max) { let k = w.length - 1; while (k > 1 && c.measureText(w.slice(0, k)).width > max) k--; lines.push(w.slice(0, k)); w = w.slice(k); }
+    line = w;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+const SPEC_LH = 1.2;
+// Finds the biggest text size at which every row fits in avail, with rows as tall as their text.
+// cols[0] is the label column width, the rest are the value columns.
+function layoutRows(c, rows, cols, avail, big, u) {
+  let fs = big, out;
+  for (; ; fs -= u) {
+    const cells = rows.map(r => [{ t: r.label }, ...r.vals].map((v, i) => { c.font = `${v.win ? 700 : 500} ${fs}px Roboto, sans-serif`; return wrapAll(c, v.t, cols[i]); }));
+    const hs = cells.map(cs => Math.max(...cs.map(l => l.length)) * fs * SPEC_LH + fs * .7), total = hs.reduce((a, b) => a + b, 0);
+    out = { fs, cells, hs, total };
+    if (total <= avail || fs <= 9 * u) break;
+  }
+  // spare room goes to the shortest rows first, up to the normal row height
+  let lo = 0, hi = 92 * u; const sum = m => out.hs.reduce((a, h) => a + Math.max(h, m), 0);
+  if (sum(hi) <= avail) lo = hi; else for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (sum(m) <= avail) lo = m; else hi = m; }
+  out.hs = out.hs.map(h => Math.max(h, lo)); out.total = out.hs.reduce((a, b) => a + b, 0);
+  return out;
+}
+function cellText(c, lines, x, cy, fs, align, weight) {
+  c.font = `${weight} ${fs}px Roboto, sans-serif`; c.textAlign = align; c.textBaseline = 'middle';
+  lines.forEach((l, i) => c.fillText(l, x, cy + (i - (lines.length - 1) / 2) * fs * SPEC_LH));
 }
 // title + AH mark + red rule shared by Specs and Review; returns where the body starts
 function cardHeader(c, W, title, fg, u, pad) {
@@ -833,47 +862,51 @@ function drawSpecs(c, W, H, o, items) {
   if (dark) { const g = c.createRadialGradient(W * .85, 0, 0, W * .85, 0, W * .7); g.addColorStop(0, 'rgba(230,35,42,.22)'); g.addColorStop(1, 'rgba(230,35,42,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
   const title = (o.title || '').trim() || (vs ? `${o.a} vs ${o.b}` : `${o.a} specs`);
   const logoW = 104 * u, room = W - pad * 2 - logoW - 40 * u;   // the red AH mark on both designs
-  const T = fitTitle(c, title, room, 2, 58 * u, 38 * u, 800), tfs = T.fs, tlh = tfs * 1.08;
+  const T = fitTitle(c, title, room, 2, 58 * u, 24 * u, 800), tfs = T.fs, tlh = tfs * 1.08;
   c.fillStyle = fg; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   T.lines.forEach((l, i) => c.fillText(l, pad, pad + tfs * .82 + i * tlh));
   const my = pad + tfs * .45;   // logo lines up with the first title line
   if (A.icon) { const ih = logoW * A.icon.height / A.icon.width; c.drawImage(A.icon, W - pad - logoW, my - ih / 2, logoW, ih); }
   const ul = pad + tfs * 1.25 + (T.lines.length - 1) * tlh;
   c.fillStyle = RED; c.fillRect(pad, ul, 90 * u, 7 * u);
-  const top = ul + 44 * u, rows = specRows(o, vs), n = Math.max(1, rows.length);
+  const top = ul + 44 * u, rows = specRows(o, vs), room2 = H - top - pad, tallish = W / H <= 1.1, EASY = 25 * u;   // EASY: smallest text size before photos give way
   const cw = W - pad * 2;
   const img = (it) => it ? (o.cut ? cutout(it) : it.img) : null;
+  const drawRows = (L, x, w, y, vx, align) => rows.forEach((r, i) => {
+    const h = L.hs[i], cy = y + h / 2;
+    if (i % 2 === 0) { c.fillStyle = band; rr(c, x, y, w, h, 10 * u); c.fill(); }
+    c.fillStyle = dim; cellText(c, L.cells[i][0], x + 22 * u, cy, L.fs, 'left', 500);
+    r.vals.forEach((v, j) => { c.fillStyle = v.win ? win : fg; cellText(c, L.cells[i][j + 1], vx[j], cy, L.fs, align, v.win ? 700 : 500); });
+    y += h;
+  });
   if (vs) {
-    const labW = cw * .26, colW = (cw - labW) / 2, colX = [pad + labW, pad + labW + colW];
-    const hasImg = items.length > 0, nameH = 64 * u;
-    let imgH = hasImg ? Math.min((H - top - pad) * .34, 330 * u) : 0;
-    let rowH = (H - top - pad - imgH - nameH) / n; if (rowH > 92 * u) rowH = 92 * u;
-    if (rowH < 52 * u && hasImg) { imgH = Math.max(0, H - top - pad - nameH - 52 * u * n); rowH = (H - top - pad - imgH - nameH) / n; }
-    [0, 1].forEach(i => { const s = img(items[i]); if (s && imgH > 40 * u) containImg(c, s, s.width, s.height, colX[i] + colW * .12, top, colW * .76, imgH - 12 * u, true); });
+    const labW = cw * (tallish ? .2 : .26), colW = (cw - labW) / 2, colX = [pad + labW, pad + labW + colW], cols = [labW - 30 * u, colW - 36 * u, colW - 36 * u];
+    const pics = [0, 1].map(i => img(items[i])), names = [o.a, o.b].map(s => { const one = fitTitle(c, s || '', colW - 60 * u, 1, 34 * u, 26 * u, 800); return one.lines.join(' ').endsWith('…') ? fitTitle(c, s, colW - 60 * u, 2, 34 * u, 18 * u, 800) : one; });
+    const nameH = Math.max(64 * u, ...names.map(n => n.lines.length * n.fs * 1.1 + 24 * u)), picW = colW * (tallish ? .94 : .76);
+    // no taller than the photos need at full width, so nothing is wasted above the specs
+    let imgH = pics.some(Boolean) ? Math.min(room2 * .4, 360 * u, 12 * u + Math.max(...pics.map(s => s ? picW * s.height / s.width : 0))) : 0, L;
+    for (; ; imgH -= 12 * u) { L = layoutRows(c, rows, cols, room2 - nameH - imgH, 29 * u, u); if (L.fs >= 23 * u || (imgH <= 220 * u && L.fs >= 20 * u) || imgH <= 120 * u) break; }
+    if (L.fs < 16 * u && imgH) { imgH = 0; L = layoutRows(c, rows, cols, room2 - nameH, 29 * u, u); }
+    pics.forEach((s, i) => { if (s && imgH) containImg(c, s, s.width, s.height, colX[i] + (colW - picW) / 2, top, picW, imgH - 12 * u, true); });
     const ny = top + imgH + nameH / 2;
-    c.font = `800 ${34 * u}px Archivo, sans-serif`; c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle';
-    [o.a, o.b].forEach((s, i) => c.fillText(fit(c, s || '', colW - 30 * u), colX[i] + colW / 2, ny));
+    c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle';
+    names.forEach((n, i) => { c.font = `800 ${n.fs}px Archivo, sans-serif`; n.lines.forEach((l, k) => c.fillText(l, colX[i] + colW / 2, ny + (k - (n.lines.length - 1) / 2) * n.fs * 1.1)); });
     c.fillStyle = RED; c.font = `900 ${22 * u}px Archivo, sans-serif`; c.fillText('VS', colX[1], ny);
-    let y = top + imgH + nameH;
-    rows.forEach((r, i) => {
-      if (i % 2 === 0) { c.fillStyle = band; rr(c, pad, y, cw, rowH, 10 * u); c.fill(); }
-      const fs = Math.min(29 * u, rowH * .34), cy = y + rowH / 2;
-      c.fillStyle = dim; valueText(c, r.label, pad + 22 * u, cy, labW - 30 * u, fs, 'left', 500);
-      r.vals.forEach((v, j) => { c.fillStyle = v.win ? win : fg; valueText(c, v.t, colX[j] + colW / 2, cy, colW - 36 * u, fs, 'center', v.win ? 700 : 500); });
-      y += rowH;
-    });
+    drawRows(L, pad, cw, top + imgH + nameH, colX.map(x => x + colW / 2), 'center');
   } else {
-    const s = img(items[0]), imgW = s ? cw * .36 : 0, gx = pad + (s ? imgW + 40 * u : 0), gw = W - pad - gx;
-    if (s) containImg(c, s, s.width, s.height, pad, top, imgW, H - top - pad, false);
-    const rowH = Math.min(92 * u, (H - top - pad) / n), labW = gw * .36;
-    let y = top + Math.max(0, (H - top - pad - rowH * n) / 2);
-    rows.forEach((r, i) => {
-      if (i % 2 === 0) { c.fillStyle = band; rr(c, gx, y, gw, rowH, 10 * u); c.fill(); }
-      const fs = Math.min(30 * u, rowH * .36), cy = y + rowH / 2, v = r.vals[0] || { t: '', win: false };
-      c.fillStyle = dim; valueText(c, r.label, gx + 22 * u, cy, labW - 30 * u, fs, 'left', 500);
-      c.fillStyle = v.win ? win : fg; valueText(c, v.t, gx + labW, cy, gw - labW - 22 * u, fs, 'left', v.win ? 700 : 500);
-      y += rowH;
-    });
+    const s = img(items[0]), area = (w, h) => { const k = Math.min(w / s.width, h / s.height); return k * k * s.width * s.height; };
+    // photo beside the specs, taking share f of the width
+    const beside = f => { const imgW = s ? cw * f : 0, gx = pad + (s ? imgW + 40 * u : 0), gw = W - pad - gx, labW = Math.min(gw * .36, 208 * u); return { gx, gw, labW, imgW, imgH: room2, y0: top, L: layoutRows(c, rows, [labW - 30 * u, gw - labW - 22 * u], room2, 30 * u, u) }; };
+    // photo above the specs, which then use the full width
+    const above = h => { const labW = Math.min(cw * .26, 240 * u); return { gx: pad, gw: cw, labW, imgW: cw, imgH: h, y0: top + h + 24 * u, L: layoutRows(c, rows, [labW - 30 * u, cw - labW - 22 * u], room2 - h - 24 * u, 30 * u, u) }; };
+    let best = beside(.36);
+    if (s && tallish) {   // square and portrait: use whichever layout shows the phone largest with easy-to-read text
+      const tries = [.4, .44, .48, .52].map(beside); for (let h = room2 * .6; h >= 200 * u; h -= 16 * u) { const t = above(h); if (t.L.fs >= EASY) { tries.push(t); break; } }
+      for (const t of tries) if (t.L.fs >= EASY && (best.L.fs < EASY || area(t.imgW, t.imgH) > area(best.imgW, best.imgH) * 1.02)) best = t;
+    }
+    const { gx, gw, labW, imgW, imgH, y0, L } = best;
+    if (s) containImg(c, s, s.width, s.height, pad, top, imgW, imgH, false);
+    drawRows(L, gx, gw, y0 + Math.max(0, (H - pad - y0 - L.total) / 2), [gx + labW], 'left');
   }
 }
 
