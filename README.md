@@ -8,7 +8,7 @@ Browser tools for Android Headlines. They run on phones, tablets and computers, 
 - [Category & Tag Links](links/): every Android Headlines category, plus tags with 20 or more articles, from A to Z. `links/terms.json` is the saved list; the page loads the current one from the site when it opens.
 - [Article Finder](articles/): see if AH already covered a story, and get links for your draft.
 - [Spec Library](specs/): save a phone’s specs once, then use them in tables and Specs cards.
-- [Title Generator](titles/): paste a draft and get 5 to 10 titles. It runs on claude.ai with each person’s own Claude account; `titles/index.html` is its source.
+- [Title Generator](titles/): paste a draft and get 5 to 10 titles written for Google Discover. It runs on claude.ai with each person’s own Claude account; `titles/index.html` is its source.
 - [Converter](convert/): turn foreign prices and metric sizes into article-ready text.
 
 To try a tool locally, run `python3 -m http.server 8790` in this folder and open http://localhost:8790/.
