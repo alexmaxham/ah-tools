@@ -84,11 +84,16 @@ function parse(t) {
 }
 const sheetUrl = () => `https://docs.google.com/spreadsheets/d/${st.sheet.id}/edit#gid=${st.sheet.gid}`;
 function parseLink(s) { s = s.trim(); const m = s.match(/\/d\/([\w-]{25,})/) || s.match(/^([\w-]{25,})$/), g = s.match(/[#&?]gid=(\d+)/); return m ? { id: m[1], gid: g ? g[1] : '0' } : null; }
+// A copied sheet link often has no tab number, and tab 0 may not exist: then read the first tab.
+async function getCsv(id, gid) {
+  const base = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/export?format=csv`;
+  const get = async u => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); const t = await r.text(); if (/^\s*</.test(t)) throw new Error('not csv'); return t; };
+  try { return await get(`${base}&gid=${encodeURIComponent(gid)}`); } catch (e) { if (gid !== '0') throw e; return get(base); }
+}
 async function load(loud) {
   if (!st.sheet || busy) return; busy = true; err = ''; const sh = st.sheet; drawSheet();
   try {
-    const r = await fetch(`https://docs.google.com/spreadsheets/d/${sh.id}/export?format=csv&gid=${sh.gid}`, { cache: 'no-store' }); if (!r.ok) throw 0;
-    const t = await r.text(); if (/^\s*</.test(t)) throw 0;
+    const t = await getCsv(sh.id, sh.gid);
     if (st.sheet === sh) { st.cache = { ...sh, at: Date.now(), ...parse(t) }; save(); if (loud) toast(`Loaded ${st.cache.rows.length} phone${st.cache.rows.length === 1 ? '' : 's'}`); }
   } catch (e) { err = navigator.onLine === false ? 'You’re offline. Showing the last copy.' : 'Couldn’t read the sheet. In the sheet, choose Share and set General access to “Anyone with the link”.'; }
   busy = false; draw(!editing);

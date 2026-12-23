@@ -325,15 +325,18 @@ function sheetToEvents(text) {
     return { ...ev, t: zonedToUtc(day, tm.time, tz), tz };
   }).filter(Boolean);
 }
+// A copied sheet link often has no tab number, and tab 0 may not exist: then read the first tab.
+async function getCsv(id, gid) {
+  const base = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/export?format=csv`;
+  const get = async u => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); const t = await r.text(); if (/^\s*</.test(t)) throw new Error('not csv'); return t; };
+  try { return await get(`${base}&gid=${encodeURIComponent(gid)}`); } catch (e) { if (gid !== '0') throw e; return get(base); }
+}
 async function loadSheet(quiet) {
   if (!st.sheet || sheetBusy) return;
   sheetBusy = true; sheetErr = ''; renderSheet();
   const id = st.sheet.id;
   try {
-    const r = await fetch(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/export?format=csv&gid=${encodeURIComponent(st.sheet.gid)}`, { cache: 'no-store' });
-    if (!r.ok) throw new Error(r.status);
-    const text = await r.text();
-    if (/^\s*</.test(text)) throw new Error('not csv');
+    const text = await getCsv(id, st.sheet.gid);
     if (!st.sheet || st.sheet.id !== id) return;
     sheetEvs = sheetToEvents(text);
     st.sheetCache = { id, at: Date.now(), events: sheetEvs }; save();
