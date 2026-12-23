@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AH Leak Tracker</title>
+<link rel="icon" href="../image-studio/assets/ah-favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../image-studio/assets/ah-favicon.png" sizes="270x270" type="image/png">
+<link rel="apple-touch-icon" href="../image-studio/assets/ah-favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Roboto+Condensed:wght@500&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/tool.css">
+<style>
+.list{display:grid;gap:6px;max-height:460px;overflow-y:auto;margin-top:10px}
+.list button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:8px 12px}
+.list button[aria-pressed=true]{border-color:var(--red)}
+.list small{color:var(--mute);white-space:nowrap}
+.title{display:flex;gap:4px 12px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;margin-bottom:6px}
+.title h2{font-size:24px;margin:0;display:block}
+.title small{color:var(--mute)}
+.spec{border-top:1px solid var(--line);padding:14px 0}
+.spec h3{font-size:15px;margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.spec h3 small{font:400 12.5px Roboto,sans-serif;color:#FFB547}
+.claim{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:2px 10px;align-items:start;padding:6px 0}
+.claim input{width:18px;height:18px;margin:3px 0 0;accent-color:var(--red)}
+.claim label,.claim .v{font-size:16px;overflow-wrap:anywhere}
+.claim.no .v{text-decoration:line-through;color:var(--mute)}
+.by{grid-column:2/-1;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.by a{color:var(--dim)}
+.st{font:600 12px Archivo,sans-serif;border:1px solid var(--line2);border-radius:20px;padding:2px 10px;white-space:nowrap;color:var(--dim)}
+.st.Likely{color:#FFB547;border-color:#6b5024}.st.Confirmed{color:var(--ok);border-color:#1f5c40}.st.Denied{color:#FF9A9D;border-color:#6b2a2d}
+.new{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:start}
+.new button{border:0;background:none;padding:0;text-align:left;font-weight:500;color:var(--dim);font-size:13px;min-height:28px}
+.new button:hover{color:var(--ink);text-decoration:underline}
+.new .by{grid-column:1/-1}
+.new .on{display:flex;flex-wrap:wrap;gap:0 14px}
+.new b{font-weight:500;color:var(--dim)}
+.stat{display:flex;gap:8px;align-items:baseline;color:var(--dim);font-size:14px}
+.stat::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}
+.stat.err{color:#FF9A9D}.stat.err::before{background:var(--red)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.two .lbl{margin-top:12px!important}
+input[type=date]{width:100%;min-height:46px;border-radius:11px;border:1px solid var(--line);background:var(--bg);padding:8px 12px;font-size:16px}
+.mine{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+@media (max-width:560px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><a class="home" href="../" title="All AH tools"><img src="../image-studio/assets/ah-logo-white.png" alt="Android Headlines"><h1>Leak Tracker</h1></a></header>
+<main>
+  <div>
+    <section class="card">
+      <h2>Upcoming devices <small id="n"></small></h2>
+      <input type="search" id="q" placeholder="Find a device" aria-label="Find a device" autocomplete="off">
+      <div class="list" id="list"></div>
+      <button class="secondary wide" id="add">Add a leak</button>
+      <div class="mine" id="mine" hidden></div>
+    </section>
+    <section class="card">
+      <h2>Team sheet</h2>
+      <form id="off">
+        <div class="hint" style="margin:0 0 10px">Connect the shared Google Sheet to see the team’s leaks. It’s the same sheet the Spec Library uses.</div>
+        <input type="text" id="link" placeholder="Paste the Google Sheet link" aria-label="Google Sheet link" autocomplete="off" spellcheck="false">
+        <button class="primary wide" type="submit">Connect sheet</button>
+      </form>
+      <div id="on" hidden>
+        <div class="stat" id="stat"></div>
+        <div class="row-btns"><button class="copy" id="refresh">Refresh</button><a class="copy" id="open" target="_blank" rel="noopener">Open sheet</a><button class="copy" id="team">Copy team link</button><button class="copy" id="disc">Disconnect</button></div>
+        <div class="hint">Send the team link to everyone once. It connects their Leak Tracker to this sheet.</div>
+      </div>
+    </section>
+  </div>
+  <div id="out"></div>
+</main>
+<script src="../shared/tool.js"></script>
+<script>
+{
+const KEY = 'ah-leaks-v1', SPECS_KEY = 'ah-specs-v1', TAB = '202701'; // TAB: the Leaks tab in the Spec Library sheet
+const SPECS = ['Launch', 'Price', 'Display', 'Processor', 'RAM', 'Storage', 'Battery', 'Charging', 'Main camera', 'Ultrawide camera', 'Telephoto camera', 'Front camera', 'Dimensions', 'Weight', 'Colors', 'Design', 'Software', 'Other'];
+const STATUS = ['Rumor', 'Likely', 'Confirmed', 'Denied'];
+// where each spec goes in the Spec Library
+const LIB = { Price: 'price', Display: 'display', Processor: 'processor', RAM: 'ram', Storage: 'storage', Battery: 'battery', Charging: 'charging', 'Main camera': 'main', 'Ultrawide camera': 'ultrawide', 'Telephoto camera': 'tele', 'Front camera': 'front', Dimensions: 'dimensions', Weight: 'weight', Colors: 'colors', Software: 'software' };
+const st = Object.assign({ local: [], sheet: null, off: false, cache: null, phone: '', picks: {} }, store.get(KEY)), save = () => store.set(KEY, st);
+if (!st.sheet && !st.off) { const s = store.get(SPECS_KEY).sheet; if (s && s.id) st.sheet = { id: s.id, gid: TAB }; }
+let busy = false, err = '', adding = false;
+const web = u => /^https?:\/\//i.test(u || '') ? u.trim() : '';
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const keyOf = r => [r.phone, r.spec, r.value].join('|').toLowerCase().replace(/\s+/g, ' ');
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+function isoDate(s) { s = (s || '').trim(); if (/^\d{4}-\d\d-\d\d$/.test(s)) return s; const d = new Date(s); return s && !isNaN(d) ? new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10) : ''; }
+const niceDate = d => { if (!d) return ''; const x = new Date(d + 'T12:00'); return x.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(x.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
+
+/* ---------- sheet ---------- */
+function parse(t) {
+  const [head = [], ...rows] = csv(t), H = head.map(h => h.trim().toLowerCase()), col = re => H.findIndex(h => re.test(h));
+  const c = { phone: col(/^(phone|device|model)/), spec: col(/^spec/), value: col(/^(what leaked|leak|claim|value)/), status: col(/^status/), source: col(/^source$/), src: col(/^source (link|url)/), ah: col(/^(ah|our) /), date: col(/^date/), note: col(/^note/) };
+  if (c.phone < 0 || c.value < 0) throw new Error('not leaks');
+  const get = (r, k, n) => c[k] < 0 ? '' : (r[c[k]] || '').trim().slice(0, n);
+  return rows.map(r => { const spec = get(r, 'spec', 40), status = get(r, 'status', 20); return { phone: get(r, 'phone', 80), spec: SPECS.find(s => same(s, spec)) || spec || 'Other', value: get(r, 'value', 300), status: STATUS.find(s => same(s, status)) || 'Rumor', source: get(r, 'source', 80), src: web(get(r, 'src', 600)), ah: web(get(r, 'ah', 600)), date: isoDate(get(r, 'date', 40)), note: get(r, 'note', 300) }; }).filter(r => r.phone && r.value);
+}
+async function load(loud) {
+  if (!st.sheet || busy) return; busy = true; err = ''; const sh = st.sheet; drawSheet();
+  try {
+    let rows, bad;
+    // the link may point at another tab of the same sheet, so also try the Leaks tab
+    for (const gid of new Set([sh.gid, TAB])) { try { rows = parse(await getCsv(sh.id, gid)); sh.gid = gid; break; } catch (e) { bad = e; } }
+    if (!rows) throw bad;
+    if (st.sheet === sh) {
+      st.cache = { id: sh.id, at: Date.now(), rows };
+      const have = new Set(rows.map(keyOf)); st.local = st.local.filter(r => !have.has(keyOf(r))); // pasted into the sheet: no longer needed here
+      save(); if (loud) toast(`Loaded ${rows.length} leak${rows.length === 1 ? '' : 's'}`);
+    }
+  } catch (e) { err = navigator.onLine === false ? 'You’re offline. Showing the last copy.' : /not leaks/.test(e && e.message) ? 'That sheet has no Leaks tab. It needs columns named Phone, Spec and What leaked.' : 'Couldn’t read the sheet. In the sheet, choose Share and set General access to “Anyone with the link”.'; }
+  busy = false; if (st.sheet && st.sheet !== sh) return load(loud); // a different sheet was connected meanwhile
+  draw(!adding);
+}
+const sheetRows = () => st.sheet && st.cache && st.cache.id === st.sheet.id ? st.cache.rows : [];
+const all = () => [...st.local, ...sheetRows()];
+function phones() {
+  const m = new Map(); all().forEach(r => { const k = r.phone.toLowerCase(), p = m.get(k) || m.set(k, { name: r.phone, n: 0, last: '' }).get(k); p.n++; if (r.date > p.last) p.last = r.date; });
+  return [...m.values()].sort((a, b) => b.last.localeCompare(a.last) || a.name.localeCompare(b.name, 'en', { numeric: true }));
+}
+function drawSheet() {
+  $('#off').hidden = !!st.sheet; $('#on').hidden = !st.sheet; if (!st.sheet) return;
+  $('#open').href = `https://docs.google.com/spreadsheets/d/${st.sheet.id}/edit#gid=${st.sheet.gid}`; const s = $('#stat'), n = sheetRows().length; s.classList.toggle('err', !!err);
+  s.textContent = err || (busy ? 'Loading the sheet…' : `${n} leak${n === 1 ? '' : 's'} in the sheet. Updated ${new Date((st.cache || {}).at || Date.now()).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`);
+}
+
+/* ---------- lists ---------- */
+function drawList() {
+  const words = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean), ps = phones(), show = ps.filter(p => words.every(w => p.name.toLowerCase().includes(w)));
+  $('#n').textContent = ps.length || '';
+  $('#list').innerHTML = (ps.length ? `<button data-phone="" aria-pressed="${!st.phone}"><span>Latest leaks</span></button>` : '') + (show.map(p => `<button data-phone="${esc(p.name)}" aria-pressed="${same(p.name, st.phone)}"><span>${esc(p.name)}</span><small>${p.n} · ${niceDate(p.last) || 'No date'}</small></button>`).join('') || `<div class="empty">${ps.length ? 'No device matches that.' : 'No leaks saved yet.'}</div>`);
+  const n = st.local.length; $('#mine').hidden = !n;
+  $('#mine').innerHTML = n ? `<div class="hint" style="margin:0">${n} leak${n === 1 ? ' is' : 's are'} saved on this device only. To share ${n === 1 ? 'it' : 'them'}, copy, then paste into the first empty row of the Leaks tab.</div><div class="row-btns"><button class="copy" id="rows">Copy for the sheet</button></div>` : '';
+}
+const byline = r => [r.src ? `<a href="${esc(r.src)}" target="_blank" rel="noopener noreferrer">${esc(!r.source || /^not named$/i.test(r.source) ? 'Source' : r.source)}</a>` : esc(!r.source || /^not named$/i.test(r.source) ? 'Source not named' : r.source), niceDate(r.date), r.ah ? `<a href="${esc(r.ah)}" target="_blank" rel="noopener">AH article</a>` : ''].filter(Boolean).join(' · ') + (r.note ? `<br>${esc(r.note)}` : '');
+const pill = r => `<span class="st ${STATUS.includes(r.status) ? r.status : ''}">${esc(r.status)}</span>`;
+const strength = r => ['Denied', 'Rumor', 'Likely', 'Confirmed'].indexOf(r.status);
+// a full US price first, then euros or pounds, then partial or local prices
+const currency = r => /^(starts at |from )?\$/i.test(r.value) ? 0 : /^(starts at |from )?[€£]/i.test(r.value) ? 1 : 2;
+// one entry per spec, strongest and newest claim first
+function specsOf(phone) {
+  const rows = all().filter(r => same(r.phone, phone)), names = [...SPECS, ...new Set(rows.map(r => r.spec).filter(s => !SPECS.includes(s)))];
+  return names.map(spec => { const claims = rows.filter(r => r.spec === spec).sort((a, b) => (spec === 'Price' && a.status !== 'Denied' && b.status !== 'Denied' ? currency(a) - currency(b) : 0) || strength(b) - strength(a) || b.date.localeCompare(a.date)); return { spec, claims, live: claims.filter(r => r.status !== 'Denied') }; }).filter(g => g.claims.length);
+}
+// what goes in the table: the ticked claims, or the best one when nothing has been changed
+function picked(g) { const p = st.picks[(st.phone + '|' + g.spec).toLowerCase()]; if (p) return g.live.filter(r => p.includes(keyOf(r))); return ['Design', 'Other'].includes(g.spec) ? [] : g.live.slice(0, 1); }
+const tableRows = phone => specsOf(phone).map(g => [g.spec, picked(g)]).filter(r => r[1].length);
+const join = c => c.map(r => r.value).join('; '), level = c => c.reduce((a, r) => strength(r) < strength(a) ? r : a).status;
+
+// Same design as the Spec Library table (AH Brand Kit). Styles sit on each cell because WordPress drops style sheets.
+function tableHtml(phone) {
+  const rows = tableRows(phone), line = '1px solid #34343A', red = '#E6232A', head = `font-family:Archivo,Arial,sans-serif;color:#FFFFFF;background-color:${red};padding:12px 12px;border:0;vertical-align:middle;font-size:15px;font-weight:800;`;
+  const body = rows.map(([spec, c], i) => { const end = i === rows.length - 1, base = `background-color:${i % 2 ? '#222226' : '#1A1A1D'};border:0;border-top:${i ? line : '0'};padding:11px 12px;vertical-align:middle;`;
+    return `<tr><th scope="row" style="${base}text-align:left;font-family:Archivo,Arial,sans-serif;font-size:13px;font-weight:700;line-height:1.35;color:#CBCBD0;${end ? 'border-radius:0 0 0 14px;' : ''}">${esc(spec)}</th><td style="${base}border-left:${line};text-align:center;font-family:'Roboto Condensed',Roboto,Arial,sans-serif;font-size:17px;font-weight:500;line-height:1.3;color:#F2F1EC;">${esc(join(c))}</td><td style="${base}border-left:${line};text-align:center;font-family:Roboto,Arial,sans-serif;font-size:13px;line-height:1.3;color:#CBCBD0;${end ? 'border-radius:0 0 14px 0;' : ''}">${level(c)}</td></tr>`; }).join('');
+  return `<div style="overflow-x:auto"><table style="width:100%;border-collapse:separate;border-spacing:0;border:${line};border-radius:14px;background-color:#1A1A1D"><thead><tr><th scope="col" style="${head}text-align:left;width:26%;border-radius:14px 0 0 0;">Spec</th><th scope="col" style="${head}text-align:center;">${esc(phone)} (expected)</th><th scope="col" style="${head}text-align:center;width:20%;border-radius:0 14px 0 0;">Status</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+const tableText = phone => [['Spec', phone + ' (expected)', 'Status'], ...tableRows(phone).map(([s, c]) => [s, join(c), level(c)])].map(r => r.map(x => x.replace(/\s+/g, ' ')).join('\t')).join('\n');
+
+function drawOut() {
+  const out = $('#out'), ps = phones(), p = ps.find(x => same(x.name, st.phone));
+  if (!ps.length) { out.innerHTML = '<div class="blank"><h2>Keep every leak in one place</h2>Connect the team sheet or add your first leak. You’ll get one page per device, with every source and AH article.</div>'; return; }
+  if (!p) {
+    // one entry per leak, even when it covers several devices
+    const m = new Map(); all().sort((a, b) => b.date.localeCompare(a.date)).forEach(r => { const k = [r.spec, r.value, r.status, r.source, r.ah || r.src].join('|').toLowerCase(); (m.get(k) || m.set(k, { ...r, on: [] }).get(k)).on.push(r.phone); });
+    out.innerHTML = `<section class="card"><div class="title"><h2>Latest leaks</h2></div>${[...m.values()].slice(0, 25).map(r => `<div class="new"><div><div class="on">${r.on.map(n => `<button data-phone="${esc(n)}">${esc(n)}</button>`).join('')}</div><div class="v"><b>${esc(r.spec)}:</b> ${esc(r.value)}</div></div>${pill(r)}<div class="by">${byline(r)}</div></div>`).join('')}</section>`; return;
+  }
+  const local = new Set(st.local.map(keyOf)), gs = specsOf(p.name), rows = tableRows(p.name);
+  out.innerHTML = `<section class="card"><div class="title"><h2>${esc(p.name)}</h2><small>${p.n} leak${p.n === 1 ? '' : 's'}${p.last ? ', latest ' + niceDate(p.last) : ''}</small></div>
+    <div class="row-btns" style="margin:10px 0 0"><button class="copy" data-do="add">Add a leak</button>${st.sheet ? '<button class="copy" data-do="share">Copy link to this page</button>' : ''}</div>
+    <div class="hint" style="margin-bottom:14px">Tick what goes in the table below. We start with the strongest, newest leak for each spec.</div>
+    ${gs.map((g, i) => { const on = picked(g).map(keyOf), vals = new Set(g.live.map(r => r.value.toLowerCase())).size; return `<div class="spec"><h3>${esc(g.spec)}${vals > 1 && !['Design', 'Other', 'Software'].includes(g.spec) ? `<small>${vals} different leaks</small>` : ''}</h3>${g.claims.map((r, j) => `<div class="claim${r.status === 'Denied' ? ' no' : ''}">${r.status === 'Denied' ? '<span></span>' : `<input type="checkbox" id="c${i}-${j}" data-spec="${esc(g.spec)}" data-key="${esc(keyOf(r))}"${on.includes(keyOf(r)) ? ' checked' : ''}>`}<label class="v"${r.status === 'Denied' ? '' : ` for="c${i}-${j}"`}>${esc(r.value)}</label>${pill(r)}<div class="by">${byline(r)}${local.has(keyOf(r)) ? ` · This device only <button class="copy" style="display:inline-flex;margin-left:6px" data-do="del" data-key="${esc(keyOf(r))}">Delete</button>` : ''}</div></div>`).join('')}</div>`; }).join('')}
+  </section>
+  ${rows.length ? `<section class="card"><h2>Expected specs table</h2><div style="overflow-x:auto">${tableHtml(p.name)}</div>
+    <div class="row-btns"><button class="primary" data-do="table">Copy table</button><button class="secondary" data-do="html">Copy as HTML</button><button class="secondary" data-do="lib">Send to Spec Library</button></div>
+    <div class="hint">For the AH design in an article, paste Copy as HTML into a Custom HTML block. At launch, send the specs to the Spec Library, then check them against the official ones.</div></section>` : ''}`;
+}
+function draw(out = true) { drawList(); drawSheet(); if (out) drawOut(); }
+
+/* ---------- add ---------- */
+function form() {
+  adding = true; const ps = phones(), cur = ps.find(x => same(x.name, st.phone));
+  const f = (id, l, h) => `<div><div class="lbl"><label for="${id}">${l}</label></div>${h}</div>`, opts = a => a.map(o => `<option>${o}</option>`).join('');
+  $('#out').innerHTML = `<form class="card" id="form"><h2>Add a leak</h2><div class="lbl"><label for="f-phone">Device</label></div><input type="text" id="f-phone" list="names" value="${esc(cur ? cur.name : '')}" placeholder="e.g. Samsung Galaxy S27 Ultra" maxlength="80" autocomplete="off"><datalist id="names">${ps.map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
+    <div class="two">${f('f-spec', 'Spec', `<select id="f-spec">${opts(SPECS)}</select>`)}${f('f-status', 'Status', `<select id="f-status">${opts(STATUS)}</select>`)}</div>
+    <div class="lbl"><label for="f-value">What leaked</label></div><input type="text" id="f-value" placeholder="e.g. 5,000mAh" maxlength="300" autocomplete="off">
+    <div class="two">${f('f-source', 'Source', '<input type="text" id="f-source" placeholder="e.g. Ice Universe" maxlength="80" autocomplete="off">')}${f('f-date', 'Date', `<input type="date" id="f-date" value="${today()}">`)}${f('f-src', 'Source link', '<input type="url" id="f-src" placeholder="https://" autocomplete="off">')}${f('f-ah', 'AH article', '<input type="url" id="f-ah" placeholder="https://www.androidheadlines.com/…" autocomplete="off">')}</div>
+    <div class="lbl"><label for="f-note">Notes</label></div><input type="text" id="f-note" placeholder="e.g. US model only" maxlength="300" autocomplete="off">
+    <div class="row-btns"><button class="primary" type="submit">Save leak</button><button class="secondary" type="button" data-do="cancel">Cancel</button></div>
+    <div class="hint">Rumor: a tip or report. Likely: hard evidence, such as a certification or a store listing. Confirmed: the maker said it. Denied: no longer believed. Never add details that are under embargo, because anyone with the sheet link can read them.</div></form>`;
+  $(cur ? '#f-spec' : '#f-phone').focus(); if (innerWidth <= 860) $('#out').scrollIntoView();
+}
+const sheetText = rows => rows.map(r => [r.phone, r.spec, r.value, r.status, r.source, r.src, r.ah, r.date, r.note].map(c => (c || '').replace(/\s+/g, ' ').replace(/^(?=[=+])/, "'")).join('\t')).join('\n');
+function toLibrary(name) {
+  const lib = Object.assign({ local: [], sheet: null, cache: null, a: '', b: '' }, store.get(SPECS_KEY)), v = {};
+  tableRows(name).forEach(([s, c]) => { if (LIB[s]) v[LIB[s]] = join(c); });
+  if (!Object.keys(v).length) { toast('Tick at least one spec first.'); return; }
+  const rows = (lib.cache || {}).rows || []; if (rows.some(p => same(p.name, name))) { toast(`${name} is already in the Spec Library sheet.`); return; }
+  const id = 'l:leak-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), old = lib.local.findIndex(p => p.id === id), p = { id, name, v };
+  old < 0 ? lib.local.push(p) : lib.local[old] = p; lib.a = id; lib.b = ''; store.set(SPECS_KEY, lib); location.href = '../specs/';
+}
+function open(name) { adding = false; st.phone = name; save(); draw(); if (innerWidth <= 860) $('#out').scrollIntoView(); else scrollTo(0, 0); }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-phone]'); if (t) { open(t.dataset.phone); return; }
+  const b = e.target.closest('[data-do],#rows'); if (!b) return; const d = b.dataset.do, name = (phones().find(p => same(p.name, st.phone)) || {}).name;
+  if (b.id === 'rows') copy(b, sheetText(st.local));
+  if (d === 'add') form();
+  if (d === 'cancel') { adding = false; drawOut(); }
+  if (d === 'share') copy(b, `${location.origin}${location.pathname}#sheet=${st.sheet.id}.${st.sheet.gid}&device=${encodeURIComponent(name)}`);
+  if (d === 'table') copy(b, tableText(name), tableHtml(name));
+  if (d === 'html') copy(b, tableHtml(name));
+  if (d === 'lib') toLibrary(name);
+  if (d === 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; } st.local = st.local.filter(r => keyOf(r) !== b.dataset.key); save(); draw(); toast('Leak deleted'); }
+});
+$('#out').addEventListener('change', e => {
+  const c = e.target; if (c.type !== 'checkbox') return;
+  st.picks[(st.phone + '|' + c.dataset.spec).toLowerCase()] = [...document.querySelectorAll('#out input[type=checkbox]')].filter(x => x.checked && x.dataset.spec === c.dataset.spec).map(x => x.dataset.key);
+  const id = c.id; save(); drawOut(); const again = document.getElementById(id); if (again) again.focus({ preventScroll: true });
+});
+$('#out').addEventListener('submit', e => {
+  e.preventDefault(); const v = k => $('#f-' + k).value.trim(), miss = ['phone', 'value'].find(k => !v(k));
+  if (miss) { toast(miss === 'phone' ? 'Add the device name first.' : 'Add what leaked first.'); $('#f-' + miss).focus(); return; }
+  const bad = ['src', 'ah'].find(k => v(k) && !web(v(k))); if (bad) { toast('Links need to start with https://'); $('#f-' + bad).focus(); return; }
+  const known = phones().find(p => same(p.name, v('phone')));
+  const r = { phone: known ? known.name : v('phone'), spec: v('spec'), value: v('value'), status: v('status'), source: v('source'), src: v('src'), ah: v('ah'), date: v('date'), note: v('note') };
+  if (all().some(x => keyOf(x) === keyOf(r))) { toast('That leak is already in the tracker.'); return; }
+  st.local.push(r); open(r.phone); toast('Leak saved on this device');
+});
+$('#q').addEventListener('input', drawList);
+$('#add').addEventListener('click', form);
+$('#off').addEventListener('submit', e => { e.preventDefault(); const p = parseLink($('#link').value); if (!p) { toast('That doesn’t look like a Google Sheet link.'); return; } st.sheet = p; st.off = false; save(); $('#link').value = ''; load(true); });
+$('#refresh').addEventListener('click', () => load(true));
+$('#team').addEventListener('click', e => copy(e.currentTarget, `${location.origin}${location.pathname}#sheet=${st.sheet.id}.${st.sheet.gid}`));
+$('#disc').addEventListener('click', () => { st.sheet = st.cache = null; st.off = true; err = ''; save(); draw(!adding); toast('Sheet disconnected'); });
+function hash() {
+  const m = location.hash.match(/^#sheet=([\w-]{25,})(?:\.(\d+))?(?:&device=(.+))?$/); if (!m) return;
+  st.sheet = { id: m[1], gid: m[2] || TAB }; st.off = false; if (m[3]) { try { st.phone = decodeURIComponent(m[3]); } catch (e) {} } adding = false;
+  save(); history.replaceState(null, '', location.pathname); draw(); toast('Connected to the team sheet'); load();
+}
+addEventListener('hashchange', hash);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && st.sheet && (!st.cache || Date.now() - st.cache.at > 6e4)) load(); });
+draw(); hash(); load();
+}
+</script>
+</body>
+</html>

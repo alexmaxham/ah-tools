@@ -71,3 +71,4 @@ a.copy{text-decoration:none;color:inherit}
 .wide{width:100%;justify-content:center;margin-top:14px}
 .blank{border:1px dashed var(--line2);border-radius:18px;padding:48px 24px;text-align:center;color:var(--dim)}
 .blank h2{font-size:21px;color:var(--ink);margin-bottom:6px}
+#out{scroll-margin-top:70px}

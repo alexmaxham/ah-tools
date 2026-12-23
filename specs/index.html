@@ -94,7 +94,6 @@ function splitCams(v) {
 function joinCams(v) { const l = { main: 'main', ultrawide: 'ultrawide', tele: 'telephoto', tele2: 'telephoto' }; return [...Object.keys(l).filter(k => v[k]).map(k => /^Yes/.test(v[k]) ? l[k] : /tele|wide/i.test(v[k]) ? v[k] : v[k].replace(/( \(.*\))?$/, ` ${l[k]}$1`)), v.othercam].filter(Boolean).join(' + ') + (v.front ? `; front ${v.front}` : ''); }
 
 /* ---------- sheet ---------- */
-function csv(t) { const rows = []; let row = [], f = '', q = false; for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; } else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; } else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; } else if (c !== '\r') f += c; } if (f || row.length) { row.push(f); rows.push(row); } return rows; }
 function parse(t) {
   const [head = [], ...rows] = csv(t), H = head.map(h => h.trim()), nameCol = Math.max(0, H.findIndex(h => /^(phone|device|model|product|name)/i.test(h)));
   const src = H.findIndex(h => /^source/i.test(h)), topCol = H.findIndex(h => /^top of list/i.test(h)), used = new Set(), keys = H.map((h, i) => { if (i === nameCol || i === src || i === topCol || !h) return null; if (/^cameras?$/i.test(h)) return 'cameras'; const k = (FIELDS.find(([k]) => !used.has(k) && ALIAS[k].test(h)) || [])[0]; if (k) used.add(k); return k || h.slice(0, 40); });
@@ -103,20 +102,14 @@ function parse(t) {
   return { rows: out, head: H };
 }
 const sheetUrl = () => `https://docs.google.com/spreadsheets/d/${st.sheet.id}/edit#gid=${st.sheet.gid}`;
-function parseLink(s) { s = s.trim(); const m = s.match(/\/d\/([\w-]{25,})/) || s.match(/^([\w-]{25,})$/), g = s.match(/[#&?]gid=(\d+)/); return m ? { id: m[1], gid: g ? g[1] : '0' } : null; }
-// A copied sheet link often has no tab number, and tab 0 may not exist: then read the first tab.
-async function getCsv(id, gid) {
-  const base = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/export?format=csv`;
-  const get = async u => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); const t = await r.text(); if (/^\s*</.test(t)) throw new Error('not csv'); return t; };
-  try { return await get(`${base}&gid=${encodeURIComponent(gid)}`); } catch (e) { if (gid !== '0') throw e; return get(base); }
-}
 async function load(loud) {
   if (!st.sheet || busy) return; busy = true; err = ''; const sh = st.sheet; drawSheet();
   try {
     const t = await getCsv(sh.id, sh.gid);
     if (st.sheet === sh) { st.cache = { ...sh, at: Date.now(), ...parse(t) }; save(); if (loud) toast(`Loaded ${st.cache.rows.length} phone${st.cache.rows.length === 1 ? '' : 's'}`); }
   } catch (e) { err = navigator.onLine === false ? 'You’re offline. Showing the last copy.' : 'Couldn’t read the sheet. In the sheet, choose Share and set General access to “Anyone with the link”.'; }
-  busy = false; draw(!editing);
+  busy = false; if (st.sheet && st.sheet !== sh) return load(loud); // a different sheet was connected meanwhile
+  draw(!editing);
 }
 function drawSheet() {
   $('#off').hidden = !!st.sheet; $('#on').hidden = !st.sheet; if (!st.sheet) return;

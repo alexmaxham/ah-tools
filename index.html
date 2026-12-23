@@ -11,22 +11,21 @@
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:#0E0E10 radial-gradient(900px 500px at 50% 0,#2a1214,#0E0E10 70%) no-repeat;color:#F4F4F5;font:16px/1.5 Roboto,system-ui,sans-serif;padding:40px 24px}
+body{margin:0;min-height:100vh;background:#0E0E10 radial-gradient(900px 500px at 50% 0,#2a1214,#0E0E10 70%) no-repeat;color:#F4F4F5;font:16px/1.5 Roboto,system-ui,sans-serif;padding:28px 24px}
 main{width:100%;max-width:1080px;margin:0 auto}
 img.logo{height:40px;display:block}
 h1{font:800 40px/1.05 Archivo,sans-serif;margin:24px 0 6px;letter-spacing:-.01em}
 p{color:#A1A1A8;margin:0}
-h2{font:700 16px/1.3 Archivo,sans-serif;margin:32px 0 12px}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-a.tool{display:flex;flex-direction:column;padding:20px;border:1px solid #2C2C31;border-radius:16px;background:#17171A;color:inherit;text-decoration:none;transition:border-color .15s,background .15s}
+h2{font:700 16px/1.3 Archivo,sans-serif;margin:24px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+a.tool{display:flex;flex-direction:column;padding:16px 18px;border:1px solid #2C2C31;border-radius:16px;background:#17171A;color:inherit;text-decoration:none;transition:border-color .15s,background .15s}
 a.tool:hover{border-color:#E6232A;background:#1C1C20}
 a.tool:focus-visible{outline:3px solid #FF5C62;outline-offset:2px}
-.ic{width:52px;height:52px;border-radius:14px;background:#E6232A;display:grid;place-items:center;margin-bottom:16px}
+.ic{width:44px;height:44px;border-radius:12px;background:#E6232A;display:grid;place-items:center;margin-bottom:12px}
 a.tool b{font:700 18px/1.25 Archivo,sans-serif;margin-bottom:4px}
 a.tool span{color:#A1A1A8;font-size:14px;line-height:1.45}
-a.tool em{font-style:normal;color:#A1A1A8;font-size:13px;margin-top:auto;padding-top:10px}
-@media (max-width:860px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:480px){body{padding:28px 16px}h1{font-size:34px}h2{margin-top:26px}.grid{gap:10px}a.tool{padding:14px}.ic{width:44px;height:44px;border-radius:12px;margin-bottom:12px}a.tool b{font-size:16px}a.tool span{font-size:13px}}
+@media (max-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tool:last-child:nth-child(odd){grid-column:1/-1}}
+@media (max-width:480px){body{padding:28px 16px}h1{font-size:34px}h2{margin-top:26px}.grid{gap:10px}a.tool{padding:14px}a.tool b{font-size:16px}a.tool span{font-size:13px}}
 @media (prefers-reduced-motion:reduce){a.tool{transition:none}}
 </style>
 </head>
@@ -35,21 +34,27 @@ a.tool em{font-style:normal;color:#A1A1A8;font-size:13px;margin-top:auto;padding
   <img class="logo" src="image-studio/assets/ah-logo-white.png" alt="Android Headlines">
   <h1>AH Tools</h1>
   <p>Tools for the Android Headlines team.</p>
-  <section aria-labelledby="every">
-    <h2 id="every">For every article</h2>
+  <section aria-labelledby="write">
+    <h2 id="write">Write</h2>
     <div class="grid">
-      <a class="tool" href="image-studio/"><div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3z"/><path d="m3 15 5-5 4 4 3-3 6 6"/></svg></div><b>Image Studio</b><span>Featured images, screenshots, comparisons and spec cards</span></a>
-      <a class="tool" href="https://claude.ai/artifact/6qUYAScUmaXVJAr6UH6WUx" target="_blank" rel="noopener"><div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6V4h16v2M12 4v16M9 20h6"/></svg></div><b>Title Generator</b><span>Titles written for Google Discover</span><em>Opens in Claude</em></a>
+      <a class="tool" href="https://claude.ai/artifact/6qUYAScUmaXVJAr6UH6WUx" target="_blank" rel="noopener"><div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6V4h16v2M12 4v16M9 20h6"/></svg></div><b>Title Generator</b><span>Titles for Google Discover. Opens in Claude</span></a>
       <a class="tool" href="articles/"><div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16.2 16.2 21 21M8.5 11l1.8 1.8L13.8 9.300"/></svg></div><b>Article Finder</b><span>See what AH already covered and get links</span></a>
       <a class="tool" href="links/"><div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></div><b>Category &amp; Tag Links</b><span>Category and tag links to copy into a story</span></a>
     </div>
   </section>
-  <section aria-labelledby="phones">
-    <h2 id="phones">Phones, deals and launches</h2>
+  <section aria-labelledby="images">
+    <h2 id="images">Images and phones</h2>
     <div class="grid">
+      <a class="tool" href="image-studio/"><div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3z"/><path d="m3 15 5-5 4 4 3-3 6 6"/></svg></div><b>Image Studio</b><span>Featured images, comparisons and spec cards</span></a>
       <a class="tool" href="specs/"><div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.500" width="12" height="19" rx="2.500"/><path d="M9.500 8h5M9.500 12h5M9.500 16h3"/></svg></div><b>Spec Library</b><span>Phone specs for tables and spec cards</span></a>
+      <a class="tool" href="leaks/"><div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6.5 6.6 6.5 11.2a6.5 6.5 0 0 1-13 0C5.5 9.6 12 3 12 3z"/><path d="M9 14.5a3 3 0 0 0 3 3"/></svg></div><b>Leak Tracker</b><span>Every leak on upcoming phones, with sources</span></a>
+    </div>
+  </section>
+  <section aria-labelledby="deals">
+    <h2 id="deals">Deals and launches</h2>
+    <div class="grid">
       <a class="tool" href="deal-helper/"><div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></div><b>Deal Helper</b><span>Affiliate link, headlines, social post and intro</span></a>
-      <a class="tool" href="embargo/"><div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></div><b>Embargo Clock</b><span>Embargo times in every time zone, with countdowns</span></a>
+      <a class="tool" href="embargo/"><div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></div><b>Embargo Clock</b><span>Embargo times in every time zone</span></a>
       <a class="tool" href="convert/"><div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg></div><b>Converter</b><span>Foreign prices and metric sizes for US readers</span></a>
     </div>
   </section>
