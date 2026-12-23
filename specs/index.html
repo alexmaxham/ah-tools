@@ -129,7 +129,20 @@ function drawList() {
   $('#n').textContent = ps.length || '';
   $('#list').innerHTML = ranked().map(([t, g]) => [t, g.filter(p => show.includes(p))]).filter(g => g[1].length).map(([t, g]) => (t ? `<h3>${t}</h3>` : '') + g.map(p => `<button data-id="${esc(p.id)}" aria-pressed="${p.id === st.a}"><span>${esc(p.name)}</span>${p.id.startsWith('l:') ? '<small>This device</small>' : ''}</button>`).join('')).join('') || `<div class="empty">${ps.length ? 'No phone matches that.' : 'No phones saved yet.'}</div>`;
 }
-function rowsFor(a, b) { const keys = [...FIELDS.map(f => f[0]), ...Object.keys({ ...a.v, ...(b ? b.v : {}) }).filter(k => !FIELDS.some(f => f[0] === k))]; return keys.map(k => [label(k), a.v[k] || '', b ? b.v[k] || '' : null, k]).filter(r => r[1] || r[2]); }
+// "8.0-inch OLED; cover: 6.5-inch" -> inner and cover display (Image Studio's Specs card splits it the same way)
+function splitCover(t) { const m = /^(.*?)[;,]?\s*\bcover(?: display| screen)?:\s*(.+)$/is.exec(t); return m && m[1].trim() ? [m[1].trim(), m[2].trim()] : [t, '']; }
+function rowsFor(a, b) {
+  const keys = [...FIELDS.map(f => f[0]), ...Object.keys({ ...a.v, ...(b ? b.v : {}) }).filter(k => !FIELDS.some(f => f[0] === k))];
+  return keys.flatMap(k => {
+    const x = a.v[k] || '', y = b ? b.v[k] || '' : null;
+    if (k === 'display') {
+      const [ai, ac] = splitCover(x), [bi, bc] = b ? splitCover(y) : [null, null];
+      // "Main" suits both phones when only one of them folds
+      if (ac || bc) return [[b && !ac !== !bc ? 'Main display' : 'Inner display', ai, bi, k], ['Cover display', ac, bc, k]];
+    }
+    return [[label(k), x, y, k]];
+  }).filter(r => r[1] || r[2]);
+}
 // AH Brand Kit, "Spec Table Images: the locked design": red header, dark stripes, red section labels, grey dash for a missing value.
 // Styles sit on each cell because WordPress and Google Docs drop style sheets.
 const SECTION = { display: 'Display', processor: 'Performance', ram: 'Performance', storage: 'Performance', battery: 'Battery', charging: 'Battery', main: 'Cameras', tele: 'Cameras', tele2: 'Cameras', ultrawide: 'Cameras', front: 'Cameras', othercam: 'Cameras', dimensions: 'Design', weight: 'Design', colors: 'Design', software: 'Software', price: 'Price' };
@@ -166,7 +179,7 @@ function draw(out = true) { drawList(); drawSheet(); if (out) drawOut(); }
 function form(p) {
   editing = p || { id: '', name: '', v: {} };
   const ph = { main: '50MP', ultrawide: '48MP', tele: '48MP (5x)', tele2: '10MP (3x)', front: '12MP', othercam: '2MP macro', display: '6.8-inch OLED, 120Hz', battery: '5,000mAh', charging: '45W wired, 15W wireless', price: '$999', ram: '12GB', storage: '256GB, 512GB' };
-  $('#out').innerHTML = `<form class="card" id="form"><h2>${p ? 'Edit phone' : 'Add a phone'}</h2><div class="lbl"><label for="f-name">Phone</label></div><input type="text" id="f-name" value="${esc(editing.name)}" maxlength="80" autocomplete="off"><div class="two">${FIELDS.map(([k, l]) => `<div><div class="lbl"><label for="f-${k}">${l}</label></div><input type="text" id="f-${k}" value="${esc(editing.v[k] || '')}" placeholder="${ph[k] ? 'e.g. ' + ph[k] : ''}" maxlength="300" autocomplete="off"></div>`).join('')}</div><div class="row-btns"><button class="primary" type="submit">Save phone</button><button class="secondary" type="button" data-do="cancel">Cancel</button></div><div class="hint">Leave out anything you don’t know yet.</div></form>`;
+  $('#out').innerHTML = `<form class="card" id="form"><h2>${p ? 'Edit phone' : 'Add a phone'}</h2><div class="lbl"><label for="f-name">Phone</label></div><input type="text" id="f-name" value="${esc(editing.name)}" maxlength="80" autocomplete="off"><div class="two">${FIELDS.map(([k, l]) => `<div><div class="lbl"><label for="f-${k}">${l}</label></div><input type="text" id="f-${k}" value="${esc(editing.v[k] || '')}" placeholder="${ph[k] ? 'e.g. ' + ph[k] : ''}" maxlength="300" autocomplete="off"></div>`).join('')}</div><div class="row-btns"><button class="primary" type="submit">Save phone</button><button class="secondary" type="button" data-do="cancel">Cancel</button></div><div class="hint">Leave out anything you don’t know yet. For a foldable, add the cover display after the inner one, like this: 8.0-inch OLED, 120Hz; cover: 6.5-inch, 120Hz</div></form>`;
   $('#f-name').focus();
   if (innerWidth <= 860) $('#out').scrollIntoView();
 }
