@@ -392,7 +392,7 @@ const ICON = {
   deal: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>'
 };
 const TEXT_DEF = { txt: '', tag: '', tstyle: 'fade', tpos: 'bottom', tsize: 6 };
-const SPEC_FIELDS = [['display', 'Display'], ['processor', 'Processor'], ['ram', 'RAM'], ['storage', 'Storage'], ['cameras', 'Cameras'], ['battery', 'Battery'], ['charging', 'Charging'], ['colors', 'Colors'], ['price', 'Price']];
+const SPEC_FIELDS = [['display', 'Display'], ['cover', 'Cover display'], ['processor', 'Processor'], ['ram', 'RAM'], ['storage', 'Storage'], ['cameras', 'Cameras'], ['battery', 'Battery'], ['charging', 'Charging'], ['colors', 'Colors'], ['price', 'Price']];
 const SAMPLE_SPECS = {
   display: { a: '6.9-inch AMOLED, 120Hz', b: '6.8-inch OLED, 120Hz', win: '' },
   processor: { a: 'Snapdragon 8 Elite', b: 'Tensor G6', win: '' },
@@ -571,7 +571,7 @@ const TOOLS = [
   def: { mode: 'vs', a: 'Galaxy S26 Ultra', b: 'Pixel 11 Pro', title: '', specs: SAMPLE_SPECS, canvas: 'featured', theme: 'ink', cut: true },
   size: o => presetSize(o.canvas, o),
   panel: o => sec('Phones', seg('mode', [['vs', 'Versus'], ['single', 'One phone']]) + `<div class="${o.mode === 'vs' ? 'pair ' : ''}row"><div><div class="lbl">${o.mode === 'vs' ? 'Phone A' : 'Phone'}</div><input type="text" data-k="a" value="${esc(o.a)}"></div>${o.mode === 'vs' ? `<div><div class="lbl">Phone B</div><input type="text" data-k="b" value="${esc(o.b)}"></div>` : ''}</div><div class="row"><div class="lbl">Title <span>optional</span></div><input type="text" data-k="title" value="${esc(o.title)}" placeholder="${esc(o.mode === 'vs' ? o.a + ' vs ' + o.b : o.a + ' specs')}"></div><div class="hint">Add a product photo for each phone in the strip below (optional, ${o.mode === 'vs' ? 'A then B' : 'one'}).</div>`)
-    + sec('Specs <small>Leave a spec empty to hide it</small>', SPEC_FIELDS.map(([k, l]) => { const v = specOf(o, k); return `<div class="spec"><div class="spec-h"><label for="sp-${k}-a">${l}</label>${o.mode === 'vs' ? `<div class="win" role="group" aria-label="Better ${l}"><span>Better</span><button data-win="${k}" data-v="a" aria-pressed="${v.win === 'a'}">A</button><button data-win="${k}" data-v="b" aria-pressed="${v.win === 'b'}">B</button></div>` : ''}</div><div class="${o.mode === 'vs' ? 'pair' : ''}"><input type="text" id="sp-${k}-a" data-spec="${k}" data-side="a" value="${esc(v.a)}" placeholder="${o.mode === 'vs' ? esc(o.a || 'Phone A') : ''}" aria-label="${l}${o.mode === 'vs' ? ', ' + esc(o.a || 'phone A') : ''}">${o.mode === 'vs' ? `<input type="text" id="sp-${k}-b" data-spec="${k}" data-side="b" value="${esc(v.b)}" placeholder="${esc(o.b || 'Phone B')}" aria-label="${l}, ${esc(o.b || 'phone B')}">` : ''}</div></div>`; }).join('') + '<div class="hint">The specs filled in now are samples to show the layout. Replace them with the real ones.</div>')
+    + sec('Specs <small>Leave a spec empty to hide it</small>', SPEC_FIELDS.map(([k, l]) => { const v = specOf(o, k); return `<div class="spec"><div class="spec-h"><label for="sp-${k}-a">${l}${k === 'cover' ? ' <small style="font-weight:400;opacity:.65">foldables only</small>' : ''}</label>${o.mode === 'vs' ? `<div class="win" role="group" aria-label="Better ${l}"><span>Better</span><button data-win="${k}" data-v="a" aria-pressed="${v.win === 'a'}">A</button><button data-win="${k}" data-v="b" aria-pressed="${v.win === 'b'}">B</button></div>` : ''}</div><div class="${o.mode === 'vs' ? 'pair' : ''}"><input type="text" id="sp-${k}-a" data-spec="${k}" data-side="a" value="${esc(v.a)}" placeholder="${o.mode === 'vs' ? esc(o.a || 'Phone A') : ''}" aria-label="${l}${o.mode === 'vs' ? ', ' + esc(o.a || 'phone A') : ''}">${o.mode === 'vs' ? `<input type="text" id="sp-${k}-b" data-spec="${k}" data-side="b" value="${esc(v.b)}" placeholder="${esc(o.b || 'Phone B')}" aria-label="${l}, ${esc(o.b || 'phone B')}">` : ''}</div></div>`; }).join('') + '<div class="hint">The specs filled in now are samples to show the layout. Replace them with the real ones.</div>')
     + sec('Look', seg('theme', [['ink', 'Ink'], ['paper', 'Paper']]) + `<div class="row">${tog('cut', 'Remove white behind product photos')}</div><div class="row">${sizeCards('canvas', PRESETS.filter(p => ['featured', 'wide', 'portrait', 'square'].includes(p[0])))}</div>`),
   draw(c, W, H, o, items) { drawSpecs(c, W, H, o, items); },
   regions: () => [],
@@ -714,10 +714,20 @@ function drawDeal(c, o, it) {
   if (A.icon) { const lw = 230, lh = lw * A.icon.height / A.icon.width; c.drawImage(A.icon, R - lw, H - 150 - lh, lw, lh); }   // red AH mark, bottom right
 }
 function specOf(o, k) { const sp = (o.specs ||= {}); return sp[k] ||= { a: '', b: '', win: '' }; }
+// "8.0-inch OLED; cover: 6.5-inch" -> inner and cover display
+function splitCover(t) { const m = /^(.*?)[;,]?\s*\bcover(?: display| screen)?:\s*(.+)$/is.exec(t); return m && m[1].trim() ? [m[1].trim(), m[2].trim()] : [t, '']; }
 function specRows(o, vs) {
+  const text = (k, side) => {
+    const own = (specOf(o, k)[side] || '').trim(); if (k !== 'display' && k !== 'cover') return own;
+    const cover = (specOf(o, 'cover')[side] || '').trim(), [inner, found] = cover ? [(specOf(o, 'display')[side] || '').trim(), cover] : splitCover((specOf(o, 'display')[side] || '').trim());
+    return k === 'display' ? inner : found;
+  };
+  const ca = !!text('cover', 'a'), cb = vs && !!text('cover', 'b');
   return SPEC_FIELDS.map(([k, label]) => {
-    const v = specOf(o, k), a = (v.a || '').trim(), b = (v.b || '').trim();
+    const v = specOf(o, k); let a = text(k, 'a'), b = text(k, 'b');
     if (vs ? !a && !b : !a) return null;
+    if (k === 'display' && (ca || cb)) label = vs && ca !== cb ? 'Main display' : 'Inner display';   // "Main" suits both when only one phone folds
+    if (k === 'cover' && vs) { a ||= '\u2014'; b ||= '\u2014'; }
     return { label, vals: vs ? [{ t: a, win: v.win === 'a' }, { t: b, win: v.win === 'b' }] : [{ t: a, win: false }] };
   }).filter(Boolean);
 }
@@ -1349,6 +1359,7 @@ try {
     if (m[1] === 'specs' && [...q.keys()].some(k => k.includes('.'))) {   // from the Spec Library: display.a=…&display.b=…
       o.specs = {}; o.title = '';
       for (const [f] of SPEC_FIELDS) specOf(o, f), ['a', 'b'].forEach(side => { o.specs[f][side] = (q.get(f + '.' + side) || '').slice(0, 200); });
+      for (const side of ['a', 'b']) if (!o.specs.cover[side]) [o.specs.display[side], o.specs.cover[side]] = splitCover(o.specs.display[side]);
     }
     history.replaceState(null, '', location.pathname); persist();
   }
