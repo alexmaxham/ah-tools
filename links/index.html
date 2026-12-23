@@ -67,7 +67,7 @@ li:hover .cp,.cp:focus-visible{border-color:var(--line2);color:var(--ink)}
 {
 const $ = s => document.querySelector(s), BASE = 'https://www.androidheadlines.com/', API = BASE + 'wp-json/wp/v2/', MIN_TAG = 20;
 const NAMES = { c: 'categories', t: 'tags' }, LETTERS = ['0–9', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
-const HIDE = new Set(['category/newsletter', 'category/newsletter/newsletter-weekly', 'category/newsletter/newsletter-weekly-feature', 'category/home-featured-article']);   // internal categories, never linked in articles
+const HIDE = /^category\/(newsletter(\/|$)|home-featured-article$)/;   // internal categories, never linked in articles
 let rows = [], kind = '';   // row: [kind, id, name, path, count, parent]
 const text = h => new DOMParser().parseFromString(h, 'text/html').body.textContent.trim();
 const cmp = new Intl.Collator('en', { sensitivity: 'base', numeric: true, ignorePunctuation: true }).compare;
@@ -108,7 +108,7 @@ async function live(k) {
   const out = [];
   for (let p = 1, more = true; more; p++) {
     const res = await page(k, p), keep = k === 'c' ? res.rows : res.rows.filter(r => r[4] >= MIN_TAG);
-    out.push(...keep.filter(r => !HIDE.has(r[3]))); more = p < res.total && keep.length === res.rows.length;
+    out.push(...keep.filter(r => !HIDE.test(r[3]))); more = p < res.total && keep.length === res.rows.length;
   }
   return out;
 }
