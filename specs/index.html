@@ -14,6 +14,7 @@
 .list{display:grid;gap:6px;max-height:460px;overflow-y:auto;margin-top:10px}
 .list button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:8px 12px}
 .list button[aria-pressed=true]{border-color:var(--red)}
+.list h3{font:700 13px Archivo,sans-serif;color:var(--dim);margin:8px 0 2px}.list h3:first-child{margin-top:0}
 .list small{color:var(--mute);white-space:nowrap}
 .title{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
 .title h2{font-size:24px;margin:0;display:block}
@@ -62,24 +63,47 @@
 <script>
 {
 const KEY = 'ah-specs-v1';
-// first nine match the Specs card in Image Studio
-const FIELDS = [['display', 'Display'], ['processor', 'Processor'], ['ram', 'RAM'], ['storage', 'Storage'], ['cameras', 'Cameras'], ['battery', 'Battery'], ['charging', 'Charging'], ['software', 'Software'], ['dimensions', 'Dimensions'], ['weight', 'Weight'], ['colors', 'Colors'], ['price', 'Price']];
+const FIELDS = [['display', 'Display'], ['processor', 'Processor'], ['ram', 'RAM'], ['storage', 'Storage'], ['main', 'Main camera'], ['tele', 'Telephoto camera'], ['tele2', 'Telephoto camera 2'], ['ultrawide', 'Ultrawide camera'], ['front', 'Front camera'], ['othercam', 'Other cameras'], ['battery', 'Battery'], ['charging', 'Charging'], ['software', 'Software'], ['dimensions', 'Dimensions'], ['weight', 'Weight'], ['colors', 'Colors'], ['price', 'Price']];
+// what the Specs card in Image Studio takes: its cameras are one box
 const CARD = ['display', 'processor', 'ram', 'storage', 'cameras', 'battery', 'charging', 'colors', 'price'];
-const ALIAS = { display: /^(display|screen)/i, processor: /^(processor|chip|chipset|soc|cpu)/i, ram: /^(ram|memory)/i, storage: /^storage/i, cameras: /^camera/i, battery: /^battery/i, charging: /^charging/i, software: /^(software|os|android)/i, dimensions: /^(dimensions|size)/i, weight: /^weight/i, colors: /^colou?rs?/i, price: /^price/i };
+const ALIAS = { display: /^(display|screen)/i, processor: /^(processor|chip|chipset|soc|cpu)/i, ram: /^(ram|memory)/i, storage: /^storage/i, main: /^(main|primary)/i, ultrawide: /^ultra-?\s?wide/i, tele: /^tele(photo)?( camera)?( 1)?$/i, tele2: /^tele.*2$/i, front: /^(front|selfie)/i, othercam: /^other cam/i, battery: /^battery/i, charging: /^charging/i, software: /^(software|os|android)/i, dimensions: /^(dimensions|size)/i, weight: /^weight/i, colors: /^colou?rs?/i, price: /^price/i };
 const st = Object.assign({ local: [], sheet: null, cache: null, a: '', b: '' }, store.get(KEY)), save = () => store.set(KEY, st);
+[...st.local, ...((st.cache || {}).rows || [])].forEach(p => { p.v = splitCams(p.v); });
 let editing = null, busy = false, err = '';
 const label = k => (FIELDS.find(f => f[0] === k) || [0, k])[1];
 const sheetRows = () => st.sheet && st.cache && st.cache.id === st.sheet.id && st.cache.gid === st.sheet.gid ? st.cache.rows : [];
 const all = () => [...sheetRows(), ...st.local].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true, sensitivity: 'base' }));
+const ranked = () => { const ps = all(), top = ps.filter(p => p.top).sort((a, b) => a.top - b.top); return top.length ? [['Latest flagships', top], ['All other phones', ps.filter(p => !p.top)]] : [['', ps]]; };
 const byId = id => all().find(p => p.id === id);
+
+/* ---------- cameras ---------- */
+// "50MP main + 48MP ultrawide + 48MP telephoto (5x); front 42MP" becomes one value per camera
+function splitCams(v) {
+  if (!v.cameras) return v;
+  const { cameras, ...o } = v, [rear, ...fr] = cameras.split(/[;,+]\s*front\s+(?:camera\s*)?/i), other = [];
+  const put = (k, x) => { if (o[k]) other.push(x); else o[k] = x; };
+  rear.split(/\s*[;,+]\s*(?![^(]*\))/).map(x => x.trim()).filter(Boolean).forEach((x, i) => {
+    const cut = re => x.replace(re, '').replace(/\s+/g, ' ').trim();
+    if (/\b(front|selfie)\b/i.test(x)) put('front', cut(/\b(front|selfie)( camera)?\b/i));
+    else if (/ultra-?\s?wide/i.test(x)) put('ultrawide', cut(/ultra-?\s?wide/i) || 'Yes, resolution not listed');
+    else if (/tele|periscope|\d ?x\b/i.test(x)) { const t = /ultra tele/i.test(x) ? x : cut(/\s*telephoto/i); o.tele ? put('tele2', t) : o.tele = t; }
+    else if (/\b(main|primary)\b/i.test(x)) put('main', cut(/\b(main|primary)\b/i));
+    else if (/\bwide\b/i.test(x)) put('ultrawide', x);
+    else if (!i && !o.main) o.main = x; else other.push(x);
+  });
+  if (fr.length) put('front', fr.join(', ').replace(/^([\d.]+MP) \+ (.*cover)$/i, '$1 inner, $2'));
+  if (other.length) o.othercam = [o.othercam, ...other].filter(Boolean).join(', ');
+  return o;
+}
+function joinCams(v) { const l = { main: 'main', ultrawide: 'ultrawide', tele: 'telephoto', tele2: 'telephoto' }; return [...Object.keys(l).filter(k => v[k]).map(k => /^Yes/.test(v[k]) ? l[k] : /tele|wide/i.test(v[k]) ? v[k] : v[k].replace(/( \(.*\))?$/, ` ${l[k]}$1`)), v.othercam].filter(Boolean).join(' + ') + (v.front ? `; front ${v.front}` : ''); }
 
 /* ---------- sheet ---------- */
 function csv(t) { const rows = []; let row = [], f = '', q = false; for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; } else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; } else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; } else if (c !== '\r') f += c; } if (f || row.length) { row.push(f); rows.push(row); } return rows; }
 function parse(t) {
   const [head = [], ...rows] = csv(t), H = head.map(h => h.trim()), nameCol = Math.max(0, H.findIndex(h => /^(phone|device|model|product|name)/i.test(h)));
-  const src = H.findIndex(h => /^source/i.test(h)), used = new Set(), keys = H.map((h, i) => { if (i === nameCol || i === src || !h) return null; const k = (FIELDS.find(([k]) => !used.has(k) && ALIAS[k].test(h)) || [])[0]; if (k) used.add(k); return k || h.slice(0, 40); });
+  const src = H.findIndex(h => /^source/i.test(h)), topCol = H.findIndex(h => /^top of list/i.test(h)), used = new Set(), keys = H.map((h, i) => { if (i === nameCol || i === src || i === topCol || !h) return null; if (/^cameras?$/i.test(h)) return 'cameras'; const k = (FIELDS.find(([k]) => !used.has(k) && ALIAS[k].test(h)) || [])[0]; if (k) used.add(k); return k || h.slice(0, 40); });
   const seen = {}, out = [];
-  rows.forEach(r => { const name = (r[nameCol] || '').trim().slice(0, 80); if (!name) return; const v = {}; keys.forEach((k, i) => { const x = (r[i] || '').trim(); if (k && x) v[k] = x.slice(0, 300); }); let id = 's:' + name.toLowerCase(); seen[id] = (seen[id] || 0) + 1; if (seen[id] > 1) id += '#' + seen[id]; const s = src >= 0 && /^https?:\/\//i.test(r[src] || '') ? r[src].trim() : ''; out.push({ id, name, v, src: s }); });
+  rows.forEach(r => { const name = (r[nameCol] || '').trim().slice(0, 80); if (!name) return; const v = {}; keys.forEach((k, i) => { const x = (r[i] || '').trim(); if (k && x) v[k] = x.slice(0, 300); }); let id = 's:' + name.toLowerCase(); seen[id] = (seen[id] || 0) + 1; if (seen[id] > 1) id += '#' + seen[id]; const s = src >= 0 && /^https?:\/\//i.test(r[src] || '') ? r[src].trim() : ''; const top = topCol >= 0 && (r[topCol] || '').trim() ? parseFloat(r[topCol]) || 999 : 0; out.push({ id, name, v: splitCams(v), src: s, top }); });
   return { rows: out, head: H };
 }
 const sheetUrl = () => `https://docs.google.com/spreadsheets/d/${st.sheet.id}/edit#gid=${st.sheet.gid}`;
@@ -108,17 +132,17 @@ function drawSheet() {
 function drawList() {
   const words = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean), ps = all(), show = ps.filter(p => words.every(w => p.name.toLowerCase().includes(w)));
   $('#n').textContent = ps.length || '';
-  $('#list').innerHTML = show.map(p => `<button data-id="${esc(p.id)}" aria-pressed="${p.id === st.a}"><span>${esc(p.name)}</span>${p.id.startsWith('l:') ? '<small>This device</small>' : ''}</button>`).join('') || `<div class="empty">${ps.length ? 'No phone matches that.' : 'No phones saved yet.'}</div>`;
+  $('#list').innerHTML = ranked().map(([t, g]) => [t, g.filter(p => show.includes(p))]).filter(g => g[1].length).map(([t, g]) => (t ? `<h3>${t}</h3>` : '') + g.map(p => `<button data-id="${esc(p.id)}" aria-pressed="${p.id === st.a}"><span>${esc(p.name)}</span>${p.id.startsWith('l:') ? '<small>This device</small>' : ''}</button>`).join('')).join('') || `<div class="empty">${ps.length ? 'No phone matches that.' : 'No phones saved yet.'}</div>`;
 }
 function rowsFor(a, b) { const keys = [...FIELDS.map(f => f[0]), ...Object.keys({ ...a.v, ...(b ? b.v : {}) }).filter(k => !FIELDS.some(f => f[0] === k))]; return keys.map(k => [label(k), a.v[k] || '', b ? b.v[k] || '' : null]).filter(r => r[1] || r[2]); }
 function tableHtml(a, b) { const cell = x => esc(x || 'Not listed').replace(/\n/g, '<br>'); return `<table><thead><tr><th>${b ? 'Spec' : 'Specs'}</th><th>${esc(a.name)}</th>${b ? `<th>${esc(b.name)}</th>` : ''}</tr></thead><tbody>${rowsFor(a, b).map(r => `<tr><td>${esc(r[0])}</td><td>${cell(r[1])}</td>${b ? `<td>${cell(r[2])}</td>` : ''}</tr>`).join('')}</tbody></table>`; }
 const tableText = (a, b) => [[b ? 'Spec' : 'Specs', a.name, ...(b ? [b.name] : [])], ...rowsFor(a, b).map(r => [r[0], r[1] || 'Not listed', ...(b ? [r[2] || 'Not listed'] : [])])].map(r => r.map(c => c.replace(/\s+/g, ' ')).join('\t')).join('\n');
-function cardUrl(a, b) { const q = new URLSearchParams({ mode: b ? 'vs' : 'single', a: a.name, b: b ? b.name : '' }); CARD.forEach(k => { q.set(k + '.a', a.v[k] || ''); if (b) q.set(k + '.b', b.v[k] || ''); }); return '../image-studio/#specs?' + q; }
+function cardUrl(a, b) { const q = new URLSearchParams({ mode: b ? 'vs' : 'single', a: a.name, b: b ? b.name : '' }); const val = (p, k) => k === 'cameras' ? joinCams(p.v) : p.v[k] || ''; CARD.forEach(k => { q.set(k + '.a', val(a, k)); if (b) q.set(k + '.b', val(b, k)); }); return '../image-studio/#specs?' + q; }
 function drawOut() {
   const a = byId(st.a), out = $('#out');
   if (!a) { out.innerHTML = `<div class="blank"><h2>${all().length ? 'Pick a phone' : 'Save a phone’s specs once'}</h2>${all().length ? 'You’ll get a table for your article and a Specs card for Image Studio.' : 'Then use them for spec tables, comparisons and Specs cards. Connect the team sheet or add your first phone.'}</div>`; return; }
   let b = byId(st.b); if (b === a) b = null; const rows = rowsFor(a, b), local = a.id.startsWith('l:');
-  out.innerHTML = `<section class="card"><div class="title"><h2>${esc(a.name)}${b ? ' vs ' + esc(b.name) : ''}</h2>${all().length > 1 ? `<select id="cmp" aria-label="Compare with"><option value="">Compare with…</option>${all().filter(p => p !== a).map(p => `<option value="${esc(p.id)}"${p === b ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>` : ''}</div>
+  out.innerHTML = `<section class="card"><div class="title"><h2>${esc(a.name)}${b ? ' vs ' + esc(b.name) : ''}</h2>${all().length > 1 ? `<select id="cmp" aria-label="Compare with"><option value="">Compare with…</option>${ranked().map(([t, g]) => { const o = g.filter(p => p !== a).map(p => `<option value="${esc(p.id)}"${p === b ? ' selected' : ''}>${esc(p.name)}</option>`).join(''); return t && o ? `<optgroup label="${t}">${o}</optgroup>` : o; }).join('')}</select>` : ''}</div>
     <div class="scroll"><table>${b ? `<thead><tr><th></th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr></thead>` : ''}<tbody>${rows.map(r => `<tr><th scope="row">${esc(r[0])}</th>${r.slice(1).filter(x => x !== null).map(x => `<td${x ? '' : ' class="none"'}>${esc(x || 'Not listed').replace(/\n/g, '<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <div class="row-btns"><button class="primary" data-do="table">Copy table</button><a class="secondary" href="${esc(cardUrl(a, b))}">Make a Specs card</a><button class="secondary" data-do="html">Copy as HTML</button></div>
     <div class="hint">Copy table pastes as a real table in WordPress and Google Docs.${a.src ? ` <a href="${esc(a.src)}" target="_blank" rel="noopener noreferrer" style="color:inherit">Source for ${esc(a.name)}</a>` : ''}</div>
@@ -129,14 +153,14 @@ function draw(out = true) { drawList(); drawSheet(); if (out) drawOut(); }
 /* ---------- add / edit ---------- */
 function form(p) {
   editing = p || { id: '', name: '', v: {} };
-  const ph = { display: '6.8-inch OLED, 120Hz', battery: '5,000mAh', charging: '45W wired, 15W wireless', price: '$999', ram: '12GB', storage: '256GB, 512GB' };
+  const ph = { main: '50MP', ultrawide: '48MP', tele: '48MP (5x)', tele2: '10MP (3x)', front: '12MP', othercam: '2MP macro', display: '6.8-inch OLED, 120Hz', battery: '5,000mAh', charging: '45W wired, 15W wireless', price: '$999', ram: '12GB', storage: '256GB, 512GB' };
   $('#out').innerHTML = `<form class="card" id="form"><h2>${p ? 'Edit phone' : 'Add a phone'}</h2><div class="lbl"><label for="f-name">Phone</label></div><input type="text" id="f-name" value="${esc(editing.name)}" maxlength="80" autocomplete="off"><div class="two">${FIELDS.map(([k, l]) => `<div><div class="lbl"><label for="f-${k}">${l}</label></div><input type="text" id="f-${k}" value="${esc(editing.v[k] || '')}" placeholder="${ph[k] ? 'e.g. ' + ph[k] : ''}" maxlength="300" autocomplete="off"></div>`).join('')}</div><div class="row-btns"><button class="primary" type="submit">Save phone</button><button class="secondary" type="button" data-do="cancel">Cancel</button></div><div class="hint">Leave out anything you don’t know yet.</div></form>`;
   $('#f-name').focus();
   if (innerWidth <= 860) $('#out').scrollIntoView();
 }
 function sheetRow(p) {
   const H = st.sheet && st.cache && st.cache.head && st.cache.head.length > 1 ? st.cache.head : ['Phone', ...FIELDS.map(f => f[1]), 'Source'], used = new Set();
-  let named = false; return H.map(h => { if (!named && /^(phone|device|model|product|name)/i.test(h)) { named = true; return p.name; } const f = FIELDS.find(([k]) => !used.has(k) && ALIAS[k].test(h)); if (f) used.add(f[0]); return f ? p.v[f[0]] || '' : ''; }).map(c => c.replace(/\s+/g, ' ')).join('\t');
+  let named = false; return H.map(h => { if (!named && /^(phone|device|model|product|name)/i.test(h)) { named = true; return p.name; } if (/^cameras?$/i.test(h)) return joinCams(p.v); const f = FIELDS.find(([k]) => !used.has(k) && ALIAS[k].test(h)); if (f) used.add(f[0]); return f ? p.v[f[0]] || '' : ''; }).map(c => c.replace(/\s+/g, ' ')).join('\t');
 }
 $('#out').addEventListener('submit', e => {
   e.preventDefault(); const name = $('#f-name').value.trim(); if (!name) { toast('Give the phone a name first.'); $('#f-name').focus(); return; }
