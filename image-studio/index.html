@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AH Image Studio</title>
-<meta name="claude:search" content="A dark, studio-style image editor for Android Headlines that runs in the browser on phones, tablets and computers. It makes featured images with the AH logo or Editors' Choice badge, resizes photos to every social size at once, adds headlines and tags, frames screenshots in drawn or uploaded phone frames, builds camera comparisons, review score cards with pros and cons, deal graphics and spec cards with a field for each spec (display, processor, RAM, storage, cameras, battery, charging, colours, price). Saves to a size target, to the device or to Google Drive. Similar to a lightweight Canva.">
+<meta name="claude:search" content="A dark, studio-style image editor for Android Headlines that runs in the browser on phones, tablets and computers. It makes featured images with the AH logo, Editors' Choice badge or a centred leak watermark, resizes photos to every social size at once, adds headlines and tags, frames screenshots in drawn or uploaded phone frames, builds camera comparisons, review score cards with pros and cons, deal graphics and spec cards with a field for each spec (display, processor, RAM, storage, cameras, battery, charging, colours, price). Saves to a size target, to the device or to Google Drive. Similar to a lightweight Canva.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
@@ -293,6 +293,8 @@ function mark(c, W, H, kind, pos, sizePct, op, margin) {
   const y = row === 0 ? m : row === 2 ? H - m - h : (H - h) / 2;
   c.save(); c.globalAlpha = op / 100; c.drawImage(img, x, y, w, h); c.restore();
 }
+// leaks: AH mark in the centre, 20% of the image width, 25% opacity
+const leakMark = (c, W, H) => mark(c, W, H, 'icon', 4, 20, 25);
 function spaced(c, s, x, y, gap) { for (const ch of s) { c.fillText(ch, x, y); x += c.measureText(ch).width + gap; } return x; }
 function spacedW(c, s, gap) { let w = 0; for (const ch of s) w += c.measureText(ch).width + gap; return w - gap; }
 function fit(c, s, max) { if (c.measureText(s).width <= max) return s; while (s.length > 1 && c.measureText(s + '…').width > max) s = s.slice(0, -1); return s + '…'; }
@@ -412,16 +414,17 @@ function vOf(it, o, toolId) {
 const TOOLS = [
 {
   id: 'featured', name: 'Featured', title: 'Featured image',
-  blurb: 'Crops to 1920 × 1080 and adds the AH logo or the Editors’ Choice badge. Drag the picture to choose what stays in frame.',
+  blurb: 'Crops to 1920 × 1080 and adds the AH logo, the Editors’ Choice badge or the leak watermark. Drag the picture to choose what stays in frame.',
   batch: true, pan: true, fmt: 'jpg', defName: 'Galaxy-S26-Ultra',
   empty: ['Drop photos for featured images', 'Add one or many. Each comes out 1920 × 1080 with the AH mark.'],
   def: { badge: 'ah', ...TEXT_DEF },
   size: () => [1920, 1080],
-  panel: o => sec('Badge', seg('badge', [['ah', 'AH logo'], ['ec', 'Editors’ Choice'], ['none', 'None']]) + `<div class="hint">${o.badge === 'ec' ? 'Top right, 200 px wide.' : o.badge === 'ah' ? 'Bottom right, 160 px wide, 40 px from the corner.' : 'No mark.'}</div>`) + textSec(o) + cropSec(),
+  panel: o => sec('Badge', seg('badge', [['ah', 'AH logo'], ['ec', 'Editors’ Choice'], ['leak', 'Leak'], ['none', 'None']]) + `<div class="hint">${o.badge === 'ec' ? 'Top right, 200 px wide.' : o.badge === 'ah' ? 'Bottom right, 160 px wide, 40 px from the corner.' : o.badge === 'leak' ? 'AH logo in the center, 20% of the width at 25% opacity.' : 'No mark.'}</div>`) + textSec(o) + cropSec(),
   draw(c, W, H, o, items, it) {
     c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); cover(c, it, 0, 0, W, H, vOf(it, o, 'featured'));
     overlay(c, W, H, o);
     if (o.badge === 'ah') mark(c, W, H, 'icon', 8, 160 / 19.2, 100, 40);
+    if (o.badge === 'leak') leakMark(c, W, H);
     if (o.badge === 'ec') mark(c, W, H, 'ec', 2, 200 / 19.2, 100, 40);
   },
   regions: (W, H, o, items, it) => [{ x: 0, y: 0, w: W, h: H, it, v: vOf(it, o, 'featured') }],
@@ -432,7 +435,7 @@ const TOOLS = [
   blurb: 'Social sizes in one tap, with the AH watermark where you want it. Turn on Several sizes to get every size from each photo in one ZIP.',
   batch: true, pan: true, fmt: 'jpg', defName: 'ah-social',
   empty: ['Drop photos to resize', 'Pick a size, set the watermark, then save one or all of them.'],
-  def: { preset: 'wide', cw: 1600, ch: 900, multi: false, sizes: ['featured', 'wide', 'portrait', 'tall', 'square'], fit: 'fill', pad: 'blur', wm: true, wmKind: 'icon', pos: 8, wmSize: 8, wmOp: 100, ...TEXT_DEF },
+  def: { preset: 'wide', cw: 1600, ch: 900, multi: false, sizes: ['featured', 'wide', 'portrait', 'tall', 'square'], fit: 'fill', pad: 'blur', wm: true, leak: false, wmKind: 'icon', pos: 8, wmSize: 8, wmOp: 100, ...TEXT_DEF },
   size: o => presetSize(o.preset, o),
   panel: o => sec('Size', sizeCards('preset', PRESETS) + (o.preset === 'custom' ? `<div class="pair row"><div><div class="lbl">Width</div><input type="number" data-k="cw" value="${o.cw}" min="64" max="8000"></div><div><div class="lbl">Height</div><input type="number" data-k="ch" value="${o.ch}" min="64" max="8000"></div></div>` : '')
       + `<div class="row">${tog('multi', 'Save several sizes at once')}</div>`
@@ -443,7 +446,8 @@ const TOOLS = [
     if (o.fit === 'fill') { c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); cover(c, it, 0, 0, W, H, vOf(it, o, 'resize')); }
     else { if (o.pad === 'blur') blurFill(c, it, W, H, .25); else { c.fillStyle = o.pad === 'white' ? '#fff' : INK; c.fillRect(0, 0, W, H); } containImg(c, it.img, it.w, it.h, 0, 0, W, H); }
     overlay(c, W, H, o);
-    if (o.wm) mark(c, W, H, o.wmKind, o.pos, o.wmSize, o.wmOp);
+    if (o.wm && o.leak) leakMark(c, W, H);
+    else if (o.wm) mark(c, W, H, o.wmKind, o.pos, o.wmSize, o.wmOp);
   },
   regions: (W, H, o, items, it) => o.fit === 'fill' ? [{ x: 0, y: 0, w: W, h: H, it, v: vOf(it, o, 'resize') }] : [],
   samples: () => [asItem(samplePhoto(190), 'Sample photo'), asItem(samplePhoto(330, 1), 'Sample photo 2')]
@@ -911,7 +915,7 @@ const tog = (k, l) => `<label class="tog"><span>${l}</span><input type="checkbox
 const sizeCards = (k, list) => `<div class="cards">${list.map(([v, l, w, h, use]) => { const r = w && h ? w / h : 1.4, bw = r >= 1 ? 24 : Math.round(24 * r), bh = r >= 1 ? Math.round(24 / r) : 24; return `<button data-seg="${k}" data-v="${v}" aria-pressed="${O()[k] === v}"><span class="shape"><i style="width:${bw}px;height:${bh}px;${v === 'custom' || v === 'auto' ? 'border-style:dashed' : ''}"></i></span><span><b>${l}</b><small>${w ? w + ' × ' + h : use}${w ? ' · ' + use : ''}</small></span></button>`; }).join('')}</div>`;
 const swatches = (k, list, customKey) => `<div class="swatches">${list.map(([v, bg, t]) => `<button data-seg="${k}" data-v="${v}" aria-pressed="${O()[k] === v}" title="${t || v}" aria-label="${t || v}" style="background:${bg}"></button>`).join('')}${customKey ? `<label title="Custom colour" aria-label="Custom colour" style="${O()[k] === 'custom' ? 'border:2px solid #fff;box-shadow:0 0 0 3px #0E0E10,0 0 0 5px #E6232A;' : ''}background:${O()[k] === 'custom' ? esc(O()[customKey]) : 'none'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><input type="color" data-color="${k}" data-ck="${customKey}" value="${esc(O()[customKey])}"></label>` : ''}</div>`;
 const grid9 = k => `<div class="grid9" role="group" aria-label="Position">${['Top left', 'Top centre', 'Top right', 'Middle left', 'Centre', 'Middle right', 'Bottom left', 'Bottom centre', 'Bottom right'].map((l, i) => `<button data-seg="${k}" data-v="${i}" aria-label="${l}" title="${l}" aria-pressed="${+O()[k] === i}"><i></i></button>`).join('')}</div>`;
-const wmSec = o => sec(`Watermark ${tog('wm', '').replace('class="tog"', 'class="tog" style="min-height:0"')}`, o.wm ? `<div class="inline"><div>${grid9('pos')}</div><div>${seg('wmKind', [['icon', 'AH icon'], ['logo', 'Full logo']])}${range('wmSize', 'Size', 3, 30, .5, '%')}${range('wmOp', 'Opacity', 20, 100, 1, '%')}</div></div>${o.wmKind === 'logo' ? '<div class="hint">The full logo has white words: use it on darker photos.</div>' : ''}` : '<div class="hint">Off.</div>');
+const wmSec = o => sec(`Watermark ${tog('wm', '').replace('class="tog"', 'class="tog" style="min-height:0"')}`, o.wm ? `${tog('leak', 'Leak watermark')}${o.leak ? '<div class="hint">AH logo in the center, 20% of the width at 25% opacity.</div>' : `<div class="inline"><div>${grid9('pos')}</div><div>${seg('wmKind', [['icon', 'AH icon'], ['logo', 'Full logo']])}${range('wmSize', 'Size', 3, 30, .5, '%')}${range('wmOp', 'Opacity', 20, 100, 1, '%')}</div></div>${o.wmKind === 'logo' ? '<div class="hint">The full logo has white words: use it on darker photos.</div>' : ''}`}` : '<div class="hint">Off.</div>');
 const textSec = o => sec('Text <small>optional</small>', `<div class="lbl">Headline</div><input type="text" data-k="txt" value="${esc(o.txt)}" placeholder="e.g. Galaxy S26 Ultra review"><div class="row"><div class="lbl">Tag</div><input type="text" data-k="tag" value="${esc(o.tag)}" placeholder="e.g. Exclusive, Leak, Deal"></div>` + ((o.txt || o.tag) ? `<div class="row">${seg('tstyle', [['fade', 'Dark fade'], ['bar', 'Red bar'], ['plain', 'Plain']])}</div><div class="row">${seg('tpos', [['top', 'Top'], ['bottom', 'Bottom']])}</div>${range('tsize', 'Text size', 3, 11, .5, '')}` : ''));
 function cropSec() {
   const v = view(); if (!v) return '';
