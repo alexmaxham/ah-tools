@@ -48,7 +48,7 @@ main .card+.card{margin-top:0}
     <div id="list"></div>
     <div id="tweaks" hidden>
       <div class="lbl">Try again, but</div>
-      <div class="chips"><button class="copy" data-tw="Make every title 60 characters or fewer, so it also fits in Google Search.">Shorter</button><button class="copy" data-tw="Put the most surprising or specific number or detail from the draft in each title.">More specific</button><button class="copy" data-tw="Make them plainer and more neutral, like a straight news headline.">More straightforward</button><button class="copy" data-tw="Raise more curiosity with a real detail from the draft: a catch, a contrast or an unexpected number. Still name the product and say what the story is about.">More curiosity</button></div>
+      <div class="chips"><button class="copy" data-tw="Make every title 60 characters or fewer, so it also fits in Google Search.">Shorter</button><button class="copy" data-tw="Put the most surprising or specific number or detail from the draft in each title.">More specific</button><button class="copy" data-tw="Make them plainer and more neutral, like a straight news headline.">More straightforward</button><button class="copy" data-tw="Raise more curiosity with a real detail from the draft: an unexpected number, a first or a contrast with a rival. Still name the product and say what the story is about.">More curiosity</button></div>
     </div>
     <div class="hint" id="tips" hidden></div>
   </section>
@@ -64,7 +64,7 @@ const MAX = 40000;
 let ai = null, ctl = null;
 
 // Real Android Headlines titles: they show the model the site's voice, never facts to reuse.
-const STYLE = ['Samsung Could Take 40% of the HBM Market in 2027, Passing SK Hynix', 'Still on an Old Verizon Plan? Your Bill Is About to Go Up', "T-Mobile's $15 Early Upgrade Add-On Keeps the Phone and Adds $180 a Year", 'WhatsApp Will Now Email You About Messages and Calls You Missed', 'Google Messages Warns Users That Its SMS-Only Setting Is Going Away', 'Galaxy S27 FE Shows Up Early, With Price as the Big Unknown', "Bluesky Finally Has an Edit Button, but You'll Need to Be Quick", 'Google Pixel 11a Appears at a Retail Store, Weeks Before Launch', "Samsung's New Cooktop Turns Down the Heat Before Your Pasta Boils Over", 'OPPO Find N7 Launch Timeline Leaks, and the Wait May Not Be Long', "The Motorola Signature 27 Is Easier to Fix Than You'd Think, Mostly", "Huawei Watch Air Review: The Watch You Forget You're Wearing", 'Motorola Signature 27 vs. iPhone 18 Pro: Which High-End Phone Should You Buy?', 'How to Cancel Subscriptions on Android: Google Play, Web Sign-Ups, and Refunds', 'Samsung Is Raising Prices, So Grab the Galaxy S26 Ultra at $999 While You Can', 'Galaxy S26 Series Gets the Third One UI 9.5 Beta Update With 16 Changes'];
+const STYLE = ["Motorola's New Phones Are Affordable, and One Has a 7,000mAh Battery", "iQOO Just Launched a 4K Gaming Tablet With 8 Speakers and a 13,000mAh Battery", "Google's First Pixel 11 Teaser Shows the Colorful Pixel Glow Light in Action", "Nothing Expands Its Android 17 Beta to Three More Phones", "Galaxy S26 Ultra Geekbench Run Confirms 4.74GHz Clock Speeds, Global Snapdragon", "Vivo X500 Pro Max Specs Surface as Launch Draws Near", "Apple Accidentally Confirms a Redesigned iPad Mini on Its Own Site", "OnePlus 15 Global Launch in November Now All but Confirmed", "OnePlus 15's Ceramic Frame to Be Four Times Stronger Than Titanium", "Apple Scrapped 16GB RAM Upgrade for iPhone 18 Pro and Foldable Duo", "Google Pixel Phones May Soon Automatically Record and Take Notes on Every Call", "Google Pixel 10 Has a Hidden Trick to Unlock Its Full 12GB of RAM", "This $25 Pixel Watch 4 Accessory Fixes Google's Biggest Design Flaw", "Motorola Foldable Phone Sales Surge Past Expectations in North America", "China Is Doubling RAM Production to Keep Everyday Gadget Prices From Skyrocketing", "T-Mobile BOGO April Deal Lets You Add Two Lines for the Price of One", "Motorola Signature 27 vs. iPhone 18 Pro: Which High-End Phone Should You Buy?", "Galaxy Z Fold 8 Wide vs Fold 8: The Size Difference Is Bigger Than You Think"];
 
 function prompt(n, extra, avoid) {
   return `You write headlines for Android Headlines, a US tech news site. The goal is a title that takes off in Google Discover, the feed of story cards on people's phones. Read the article draft and write exactly ${n} different titles for it.
@@ -72,18 +72,24 @@ function prompt(n, extra, avoid) {
 How Discover works: nobody searched for this. A reader is scrolling and sees only a photo and the title. Google picks who sees it by matching the products, companies and topics named in the title to what each reader follows, then shows it more widely if people tap and are glad they did. Titles that trick, exaggerate or hide the point get held back.
 
 What makes a strong Discover title:
-- Name the exact thing: the full product, company, app or carrier ("Galaxy S26 Ultra", not "Samsung's flagship" or "this phone"). Use two names when the story truly has two, such as the company and the product. Never pad a title with names.
-- Give the news and the reason to care in one line: what changed, and what it means for the reader's phone, money, privacy or next purchase. Speak to owners when it affects them.
-- Build the pull from a real detail in the draft: the most surprising number, price, date, catch, reversal or first. Tension is good ("Keeps the Phone and Adds $180 a Year") when the draft backs it up.
+- Name the exact thing: the full product, company, app or carrier ("Galaxy S26 Ultra", not "Samsung's flagship" or "this phone"). Use the model number when there is one. Name two things when the story truly has two, such as the phone and the chip, or the phone and its rival. Never pad a title with names.
+- Give the news as a clear statement: this product does, gets, shows or confirms this. The reader should learn something from the title alone.
+- Build the pull from a real detail in the draft: a number, a spec, a date, a count of devices, a first, or something seen for the first time, such as images, renders, a listing or a benchmark.
 - Leave the reader wanting the how, the why or the details, never the what. A reader who sees only the title must know what the story is about.
 - Say it plainly. No loud or emotional words such as shocking, insane, bizarre, furious, slams, destroys, chaos, nightmare, massive, huge, stunning, epic, or "finally" unless the draft shows a long wait.
+
+Patterns to follow, unless the story calls for something else:
+- Prefer: a numbered model close to the start ("Galaxy S27 Ultra", "Pixel 11"), two named things, which phones or how many are included, timing ("Ahead of Launch", a date), "confirms" when it is truly confirmed, and what a first image or listing shows.
+- Hold back on: ones built around "you" or "your", ones that hang on "could", "may" or "might", ones that open with the price when the price is not the story, and ones with a twist tacked on after a comma (", but...").
+- So at most one title may use "you" or "your", and at most one may end in a ", but" or ", and" twist.
+- When a story is a leak or a plan, show where it comes from instead of leaning on "could" or "may": "Leak Shows", "Listing Points to", "Renders Reveal", "Samsung Is Testing". Keep "may" or "could" whenever leaving it out would make the title claim more than the draft does. Accuracy always wins.
 
 Rules:
 - Use only facts in the draft. Never add or change a name, number, price, date or claim. If the draft says something is a leak, a rumor, a test or expected, the title must say so too ("could", "may", "leak", "reportedly").
 - Put the main name in the first half of the title. Never promise something the draft does not deliver.
-- Aim for 65 to 90 characters, long enough to be specific. Make one or two titles 60 characters or fewer, which also fit in Google Search. Never go over 100.
+- Be as short as the facts allow: usually 50 to 80 characters. Make at least two titles 60 characters or fewer, which also fit in Google Search. Never go over 90.
 - Use US title case: capitalize the main words, keep short words like a, the, of, in, to, and lowercase. Keep brand spellings exactly as in the draft.
-- Make the titles truly different from each other: change the angle, not just the word order. Good angles: what it means for owners, the money, the surprising detail, the catch, the timing, how it compares with the last model or a rival. Use only angles the draft supports. At most one may be a question, and only if the draft answers it.
+- Make the titles truly different from each other: change the angle, not just the word order. Good angles: the main news, the standout spec or number, which devices are included, the timing, what the images or listing show, how it compares with the last model or a rival, and the money when the story is about money. Use only angles the draft supports. At most one may be a question, and only if the draft answers it.
 - For a deal, include the product and the price or the saving. For a review, give the verdict. For a how-to, say what the reader will be able to do.
 - Avoid: "game-changer", "you won't believe", "here's everything", "here's why", "here's what", "this one", "the reason is", "revolutionary", "unleash", "elevate", "just got", "X, not Y" endings, exclamation marks, all caps for emphasis, emoji and em dashes.
 - Write like a person. The titles below show the site's voice. Copy their tone, never their facts or their wording.
@@ -123,7 +129,7 @@ function render() {
   if (!st.titles.length) { $('#list').innerHTML = '<p class="empty">Paste a draft and press Write titles. Your titles will show up here.</p>'; return; }
   $('#list').innerHTML = st.titles.map((t, i) => {
     const bad = unknown(t.title), n = t.title.length;
-    return `<div class="t"><h3>${esc(t.title)}</h3><div class="meta"><span>${n} characters${n > 100 ? ', long even for Discover' : n <= 60 ? ', also fits Google Search' : ''}</span>${t.angle ? `<span>${esc(t.angle)}</span>` : ''}</div>${bad.length ? `<div class="warn">Check this: ${esc(bad.join(', '))} is not in your draft.</div>` : ''}${discover(t.title).map(m => `<div class="warn">${esc(m)}</div>`).join('')}<div class="acts"><button class="copy" data-copy="${i}">Copy</button><button class="copy" data-like="${i}">More like this</button></div></div>`;
+    return `<div class="t"><h3>${esc(t.title)}</h3><div class="meta"><span>${n} characters${n > 90 ? ', longer than it needs to be' : n <= 60 ? ', also fits Google Search' : ''}</span>${t.angle ? `<span>${esc(t.angle)}</span>` : ''}</div>${bad.length ? `<div class="warn">Check this: ${esc(bad.join(', '))} is not in your draft.</div>` : ''}${discover(t.title).map(m => `<div class="warn">${esc(m)}</div>`).join('')}<div class="acts"><button class="copy" data-copy="${i}">Copy</button><button class="copy" data-like="${i}">More like this</button></div></div>`;
   }).join('');
 }
 
