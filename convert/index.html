@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AH Converter</title>
+<link rel="icon" href="../image-studio/assets/ah-icon.png">
+<link rel="apple-touch-icon" href="../image-studio/assets/ah-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/tool.css">
+<style>
+.conv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px}
+.res{font:800 32px/1.15 Archivo,sans-serif;margin:18px 0 0;overflow-wrap:anywhere}
+.rephrase{border:1px solid var(--line);background:var(--bg);border-radius:13px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}
+.rephrase b{color:#FF9A9D;font-weight:500}
+.found{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}
+.found input{width:19px;height:19px;accent-color:var(--red);margin:0;flex:none}
+.found span{color:var(--dim)}
+@media (min-width:861px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header><a class="home" href="../" title="All AH tools"><img src="../image-studio/assets/ah-logo-white.png" alt="Android Headlines"><h1>Converter</h1></a></header>
+<main>
+  <div>
+    <section class="card">
+      <h2>Convert a sentence</h2>
+      <div class="lbl"><label for="txt">Paste text with prices or measurements</label></div>
+      <textarea id="txt" rows="5" placeholder="e.g. It costs ₹79,999 and measures 163.6 x 78.1 x 7.9mm at 214g"></textarea>
+      <div class="lbl" id="yenl">¥ means</div>
+      <div class="seg" id="yen" role="group" aria-labelledby="yenl" style="margin:0"><button data-y="CNY">Chinese yuan</button><button data-y="JPY">Japanese yen</button></div>
+    </section>
+    <section class="card" id="result"></section>
+  </div>
+  <div>
+    <section class="card">
+      <h2>Price</h2>
+      <div class="conv"><div><div class="lbl"><label for="amt">Amount</label></div><input type="text" inputmode="decimal" id="amt" value="999" autocomplete="off"></div><div><div class="lbl"><label for="from">From</label></div><select id="from"></select></div></div>
+      <div class="lbl"><label for="to">To</label></div><select id="to"></select>
+      <p class="res" id="pres"></p>
+      <div class="out"><p id="pphrase"></p><button class="copy" data-c="pphrase">Copy</button></div>
+      <div class="hint" id="tax"></div>
+      <div class="hint" id="rates"></div>
+    </section>
+    <section class="card">
+      <h2>Measurement</h2>
+      <div class="conv"><div><div class="lbl"><label for="val">Value</label></div><input type="text" inputmode="decimal" id="val" value="214" autocomplete="off"></div><div><div class="lbl"><label for="unit">Convert</label></div><select id="unit"></select></div></div>
+      <p class="res" id="ures"></p>
+      <div class="out"><p id="uphrase"></p><button class="copy" data-c="uphrase">Copy</button></div>
+    </section>
+  </div>
+</main>
+<script src="../shared/tool.js"></script>
+<script>
+{
+const KEY = 'ah-convert-v1', st = Object.assign({ yen: 'CNY', from: 'EUR', to: 'USD', unit: 'g', rates: null }, store.get(KEY)), save = () => store.set(KEY, st);
+// code: [name, symbol, symbol goes after the number]
+const CUR = { USD: ['US dollar', '$'], EUR: ['Euro', '€'], GBP: ['British pound', '£'], INR: ['Indian rupee', '₹'], CNY: ['Chinese yuan', 'CNY '], JPY: ['Japanese yen', '¥'], KRW: ['Korean won', '₩'], TWD: ['Taiwan dollar', 'NT$'], HKD: ['Hong Kong dollar', 'HK$'], AUD: ['Australian dollar', 'A$'], CAD: ['Canadian dollar', 'C$'], SGD: ['Singapore dollar', 'S$'], AED: ['UAE dirham', 'AED '], BRL: ['Brazilian real', 'R$'], CHF: ['Swiss franc', 'CHF '], IDR: ['Indonesian rupiah', 'Rp '], MXN: ['Mexican peso', 'MX$'], MYR: ['Malaysian ringgit', 'RM '], NOK: ['Norwegian krone', 'NOK '], PHP: ['Philippine peso', '₱'], PLN: ['Polish zloty', 'PLN '], SAR: ['Saudi riyal', 'SAR '], SEK: ['Swedish krona', 'SEK '], THB: ['Thai baht', '฿'], TRY: ['Turkish lira', '₺'], VND: ['Vietnamese dong', 'VND '], ZAR: ['South African rand', 'ZAR '] };
+const TAXED = ['EUR', 'GBP', 'INR', 'CNY', 'JPY', 'KRW', 'AUD', 'AED', 'CHF', 'NOK', 'PLN', 'SEK', 'TRY', 'TWD', 'SGD', 'ZAR', 'THB'];
+const U = {
+  mm: ['mm to inches', 'mm', 'inches', v => v / 25.4, 2], cm: ['cm to inches', 'cm', 'inches', v => v / 2.54, 1], g: ['grams to ounces', 'g', 'ounces', v => v / 28.349523, 1], kg: ['kg to pounds', 'kg', 'pounds', v => v * 2.2046226, 1],
+  c: ['°C to °F', '°C', '°F', v => v * 9 / 5 + 32, 0], m: ['meters to feet', ' meters', 'feet', v => v * 3.28084, 1], km: ['km to miles', 'km', 'miles', v => v * .62137119, 1], kmh: ['km/h to mph', 'km/h', 'mph', v => v * .62137119, 0], ml: ['ml to fluid ounces', 'ml', 'fluid ounces', v => v / 29.57353, 1], l: ['liters to gallons', ' liters', 'gallons', v => v * .26417205, 2],
+  inch: ['inches to mm', ' inches', 'mm', v => v * 25.4, 1], oz: ['ounces to grams', ' ounces', 'g', v => v * 28.349523, 0], lb: ['pounds to kg', ' pounds', 'kg', v => v * .45359237, 2], f: ['°F to °C', '°F', '°C', v => (v - 32) * 5 / 9, 0], ft: ['feet to meters', ' feet', 'meters', v => v * .3048, 1], mi: ['miles to km', ' miles', 'km', v => v * 1.609344, 1]
+};
+const num = (v, d) => v.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: 0 });
+const join = (n, u) => /^(mm|cm|g|kg|km|ml|°)/.test(u) ? n + u : `${n} ${u}`;
+const unitOut = (k, v) => { const [, , u, f, d] = U[k], r = f(v); return join(num(r, Math.abs(r) < 1 && r ? Math.max(d, 2) : d), n1(num(r, d), u)); };
+const n1 = (s, u) => s === '1' ? { inches: 'inch', ounces: 'ounce', pounds: 'pound', feet: 'foot', miles: 'mile', meters: 'meter' }[u] || u : u;
+const unitIn = (k, s, v) => join(s, '').trim() + (v === 1 ? U[k][1].replace(/(inch)es|(ounce|pound|mile|meter|liter)s$/, '$1$2').replace(' feet', ' foot') : U[k][1]);
+// "1,29,999", "1.299,00", "1.299" and "12.50" all read correctly: 1 or 2 digits after the last mark means decimals
+function parseNum(s) { s = String(s).replace(/[^\d.,-]/g, ''); const i = Math.max(s.lastIndexOf('.'), s.lastIndexOf(',')); if (i < 0) return parseFloat(s); const tail = s.length - i - 1; return tail === 1 || tail === 2 ? parseFloat(s.slice(0, i).replace(/[.,]/g, '') + '.' + s.slice(i + 1)) : parseFloat(s.replace(/[.,]/g, '')); }
+const parseMeasure = s => { s = String(s).trim(); return parseFloat(/^-?\d+,\d{1,2}$/.test(s) ? s.replace(',', '.') : s.replace(/,/g, '')); };
+function money(v, c) {
+  const a = Math.abs(v), sym = CUR[c][1];
+  if (a >= 1e6) { const [d, w] = a >= 1e12 ? [1e12, 'trillion'] : a >= 1e9 ? [1e9, 'billion'] : [1e6, 'million']; return `${sym}${num(v / d, 2)} ${w}`; }
+  const cents = a < 20 && !['JPY', 'KRW', 'IDR', 'VND'].includes(c); return sym + v.toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
+}
+const fx = (v, a, b) => { const r = st.rates && st.rates.r; return r && r[a] && r[b] ? v / r[a] * r[b] : NaN; };
+
+/* ---------- sentence ---------- */
+const PRE = { 'NT$': 'TWD', 'HK$': 'HKD', 'AU$': 'AUD', 'A$': 'AUD', 'CA$': 'CAD', 'C$': 'CAD', 'S$': 'SGD', 'R$': 'BRL', 'MX$': 'MXN', '€': 'EUR', '£': 'GBP', '₹': 'INR', 'Rs.': 'INR', 'Rs': 'INR', '₩': 'KRW', '₱': 'PHP', '฿': 'THB', '₺': 'TRY', '₫': 'VND', 'RMB': 'CNY', 'RM': 'MYR', 'Rp': 'IDR', '¥': 0, '¥': 0 };
+const SUF = { '€': 'EUR', '£': 'GBP', '₫': 'VND', '₺': 'TRY', 'zł': 'PLN', '元': 'CNY', '円': 'JPY', 'euros': 'EUR', 'euro': 'EUR', 'rupees': 'INR', 'yuan': 'CNY', 'RMB': 'CNY', 'yen': 'JPY', 'dirhams': 'AED', 'ringgit': 'MYR', 'baht': 'THB' };
+Object.keys(CUR).filter(c => c !== 'USD').forEach(c => { PRE[c] = c; SUF[c] = c; });
+const q = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), alt = o => Object.keys(o).sort((a, b) => b.length - a.length).map(q).join('|');
+const N = '\\d{1,3}(?:[.,]\\d{2,3})+(?:[.,]\\d{1,2})?(?!\\d)|\\d+(?:[.,]\\d{1,2})?(?!\\d)';
+const M = { 'lakh crore': 1e12, lakh: 1e5, lakhs: 1e5, crore: 1e7, crores: 1e7, cr: 1e7, thousand: 1e3, k: 1e3, million: 1e6, mn: 1e6, m: 1e6, billion: 1e9, bn: 1e9, b: 1e9, trillion: 1e12, tn: 1e12, trn: 1e12, t: 1e12 };
+const words = Object.keys(M).sort((a, b) => b.length - a.length), MULT = `(?:\\s?(${words.filter(w => w.length > 1).join('|')})(?![a-z])|([kmbt])(?![a-z]))?`, END = '(?![a-z]|[.,]?\\d)';
+const P = alt(PRE), DASH = '\\s?[-–—]\\s?', LINK = `${DASH}|\\s(?:to|and)\\s`;
+// prefix currencies, with an optional range: €499-€599, €499-599, €1-2 million
+const R_PRE = new RegExp(`(?<![\\w$])(${P})\\s?(${N})${MULT}(?:(?:(${LINK})(${P})\\s?|(${DASH}))(${N})${MULT})?${END}`, 'gi'), R_SUF = new RegExp(`(?<![\\w.,$€£₹¥₩])(${N})${MULT}\\s?(${alt(SUF)})(?![\\w])`, 'gi');
+const D = '\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:[.,]\\d+)?', R_DIM = new RegExp(`(?<![\\w.,])(${D})\\s?(?:mm|cm)?\\s?[x×*]\\s?(${D})\\s?(?:mm|cm)?(?:\\s?[x×*]\\s?(${D}))?\\s?(mm|cm)(?!\\w)`, 'g');
+const US = 'mm|cm|kg|grams|gram|g|km\\/h|kph|km|°C|ºC|meters|metres|ml|mL|liters|litres';
+const R_UNIT = new RegExp(`(?<![\\w.,$€£₹¥₩])(?:(${D})\\s?(?:${US})?(${DASH}|\\sto\\s))?([-−]?(?:${D}))(?:\\s|-)?(${US})(?![\\w²³])`, 'g');
+const UNIT = { grams: 'g', gram: 'g', 'km/h': 'kmh', kph: 'kmh', '°C': 'c', 'ºC': 'c', meters: 'm', metres: 'm', mL: 'ml', liters: 'l', litres: 'l' };
+const look = (o, k) => o[k] ?? o[Object.keys(o).find(x => x.toLowerCase() === String(k).toLowerCase())];
+let off = new Set();
+function find(t) {
+  const f = [], done = (i, s) => /^\s*\((?:about|around|roughly|approximately|approx\.?|~|or)?\s*[$\d]/i.test(t.slice(i + s.length));
+  const push = (m, out, kind) => { if (out && !/NaN/.test(out) && !done(m.index, m[0])) f.push({ i: m.index, s: m[0], out, kind }); };
+  const usd = (n, mult, c) => fx(parseNum(n) * (M[(mult || '').toLowerCase().replace(/\s+/, ' ')] || 1), c, 'USD'), price = v => isNaN(v) ? '' : 'about ' + money(v, 'USD');
+  for (const m of t.matchAll(R_PRE)) {
+    const [, s1, n1, w1, k1, link, s2, dash, n2, w2, k2] = m, c = look(PRE, s1) || st.yen, c2 = s2 ? look(PRE, s2) || st.yen : c, m2 = w2 || k2, m1 = w1 || k1 || (n2 && dash && parseNum(n1) < 1000 ? m2 : '');
+    if (!n2) push(m, price(usd(n1, m1, c)), 'price');
+    else push(m, `${price(usd(n1, m1, c))}${dash || /^\s?[-–—]/.test(link) ? ' to ' : link}${money(usd(n2, m2, c2), 'USD')}`, 'price');
+  }
+  for (const m of t.matchAll(R_SUF)) push(m, price(usd(m[1], m[2] || m[3], look(SUF, m[4]))), 'price');
+  for (const m of t.matchAll(R_DIM)) push(m, [m[1], m[2], m[3]].filter(Boolean).map(x => num(U[m[4]][3](parseMeasure(x)), 2)).join(' x ') + ' inches', 'dim');
+  for (const m of t.matchAll(R_UNIT)) {
+    const k = UNIT[m[4]] || m[4], v = parseMeasure(m[3].replace('−', '-')), after = t.slice(m.index + m[0].length);
+    if (m[4] === 'g' && !m[1] && v < 10 && !/[.,]/.test(m[3])) continue;   // "5g" is usually the network
+    if (m[4] === 'mm' && /^[\s-]*(headphone|audio|jack|lens|focal|equivalent)/i.test(after)) continue;
+    const out = unitOut(k, v), d = U[k][4]; push(m, m[1] ? `${num(U[k][3](parseMeasure(m[1])), d)} to ${out}` : out, k);
+  }
+  f.sort((a, b) => a.i - b.i || b.s.length - a.s.length); let end = -1; return f.filter(x => x.i >= end && (end = x.i + x.s.length));
+}
+function drawText() {
+  const t = $('#txt').value, f = find(t), on = f.filter((x, i) => !off.has(i)), el = $('#result');
+  document.querySelectorAll('[data-y]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.y === st.yen)));
+  $('#yen').hidden = $('#yenl').hidden = !/[¥¥]/.test(t); el.hidden = !t.trim(); if (el.hidden) return;
+  if (!f.length) { el.innerHTML = '<div class="empty">No prices or metric measurements to convert in that text.</div>'; return; }
+  let h = '', p = 0; on.forEach(x => { const pre = t.slice(0, x.i), inside = pre.lastIndexOf('(') > pre.lastIndexOf(')'); h += esc(t.slice(p, x.i + x.s.length)) + (inside ? `<b>, ${esc(x.out)}</b>` : ` <b>(${esc(x.out)})</b>`); p = x.i + x.s.length; }); h += esc(t.slice(p));
+  el.innerHTML = `<h2>With conversions <button class="copy" data-c="new">Copy</button></h2><div class="rephrase" id="new">${h}</div><div class="lbl">Untick any you don’t want</div>${f.map((x, i) => `<label class="found"><input type="checkbox" data-i="${i}"${off.has(i) ? '' : ' checked'}><div>${esc(x.s)} <span>${esc(x.out)}</span></div></label>`).join('')}`;
+}
+
+/* ---------- quick converters ---------- */
+function drawPrice() {
+  const v = parseNum($('#amt').value), r = fx(v, st.from, st.to), ok = !isNaN(r);
+  $('#pres').textContent = ok ? money(r, st.to) : !st.rates ? 'Loading rates…' : 'Enter an amount';
+  $('#pphrase').textContent = ok ? `${money(v, st.from)} (about ${money(r, st.to)})` : ''; $('#pphrase').parentNode.hidden = !ok;
+  $('#tax').textContent = st.to === 'USD' && TAXED.includes(st.from) ? 'Prices there usually include sales tax. US prices usually don’t, so a straight conversion can look high.' : '';
+}
+function drawUnit() {
+  const s = $('#val').value.trim(), v = parseMeasure(s), ok = !isNaN(v), k = st.unit;
+  $('#ures').textContent = ok ? unitOut(k, v) : 'Enter a value'; $('#uphrase').parentNode.hidden = !ok;
+  $('#uphrase').textContent = ok ? `${unitIn(k, num(v, 3), v)} (${unitOut(k, v)})` : '';
+}
+function drawRates(fail) { $('#rates').innerHTML = st.rates ? `${fail ? 'Couldn’t update. Using rates' : 'Rates'} from ${new Date(st.rates.t).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener" style="color:inherit">Rates by Exchange Rate API</a>` : fail ? 'Couldn’t load exchange rates. Check your connection and reload.' : ''; }
+async function rates() {
+  if (st.rates && Date.now() < st.rates.next) return;
+  let fail = false; try { const d = await (await fetch('https://open.er-api.com/v6/latest/USD')).json(); if (d.result !== 'success') throw 0; st.rates = { t: d.time_last_update_unix * 1000, next: d.time_next_update_unix * 1000, r: Object.fromEntries(Object.keys(CUR).map(c => [c, d.rates[c]])) }; save(); } catch (e) { fail = true; }
+  drawRates(fail); if (fail && !st.rates) $('#pres').textContent = 'No rates'; else drawPrice(); drawText();
+}
+const names = Object.entries(CUR).map(([c, [n]]) => `<option value="${c}">${n} (${c})</option>`).join('');
+$('#from').innerHTML = $('#to').innerHTML = names; $('#unit').innerHTML = Object.entries(U).map(([k, u]) => `<option value="${k}">${u[0]}</option>`).join('');
+$('#from').value = st.from; $('#to').value = st.to; $('#unit').value = st.unit;
+$('#from').addEventListener('change', e => { st.from = e.target.value; save(); drawPrice(); }); $('#to').addEventListener('change', e => { st.to = e.target.value; save(); drawPrice(); });
+$('#unit').addEventListener('change', e => { st.unit = e.target.value; save(); drawUnit(); });
+$('#amt').addEventListener('input', drawPrice); $('#val').addEventListener('input', drawUnit);
+$('#txt').addEventListener('input', () => { off = new Set(); drawText(); });
+$('#yen').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (b) { st.yen = b.dataset.y; save(); drawText(); } });
+$('#result').addEventListener('change', e => { const i = +e.target.dataset.i; e.target.checked ? off.delete(i) : off.add(i); drawText(); const c = document.querySelector(`[data-i="${i}"]`); if (c) c.focus(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) copy(b, $('#' + b.dataset.c).textContent); });
+drawPrice(); drawUnit(); drawText(); drawRates(); rates();
+}
+</script>
+</body>
+</html>

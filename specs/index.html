@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AH Spec Library</title>
+<link rel="icon" href="../image-studio/assets/ah-icon.png">
+<link rel="apple-touch-icon" href="../image-studio/assets/ah-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/tool.css">
+<style>
+.list{display:grid;gap:6px;max-height:460px;overflow-y:auto;margin-top:10px}
+.list button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:8px 12px}
+.list button[aria-pressed=true]{border-color:var(--red)}
+.list small{color:var(--mute);white-space:nowrap}
+.title{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.title h2{font-size:24px;margin:0;display:block}
+.title select{width:auto;max-width:100%}
+.scroll{overflow-x:auto}
+.scroll table{width:100%;border-collapse:collapse}
+.scroll th,.scroll td{text-align:left;vertical-align:top;padding:11px 12px 11px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.scroll thead th{font:700 15px Archivo,sans-serif}
+.scroll tbody th{color:var(--dim);font-weight:400;width:120px}
+.scroll td.none{color:var(--mute)}
+.stat{display:flex;gap:8px;align-items:baseline;color:var(--dim);font-size:14px}
+.stat::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}
+.stat.err{color:#FF9A9D}.stat.err::before{background:var(--red)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.two .lbl{margin-top:12px!important}
+@media (max-width:560px){.two{grid-template-columns:1fr}.scroll tbody th{width:88px}}
+</style>
+</head>
+<body>
+<header><a class="home" href="../" title="All AH tools"><img src="../image-studio/assets/ah-logo-white.png" alt="Android Headlines"><h1>Spec Library</h1></a></header>
+<main>
+  <div>
+    <section class="card">
+      <h2>Phones <small id="n"></small></h2>
+      <input type="search" id="q" placeholder="Find a phone" aria-label="Find a phone" autocomplete="off">
+      <div class="list" id="list"></div>
+      <button class="secondary wide" id="add">Add a phone</button>
+    </section>
+    <section class="card">
+      <h2>Team sheet</h2>
+      <form id="off">
+        <div class="hint" style="margin:0 0 10px">Connect the shared Google Sheet so everyone works from the same specs.</div>
+        <input type="text" id="link" placeholder="Paste the Google Sheet link" aria-label="Google Sheet link" autocomplete="off" spellcheck="false">
+        <button class="primary wide" type="submit">Connect sheet</button>
+      </form>
+      <div id="on" hidden>
+        <div class="stat" id="stat"></div>
+        <div class="row-btns"><button class="copy" id="refresh">Refresh</button><a class="copy" id="open" target="_blank" rel="noopener">Open sheet</a><button class="copy" id="team">Copy team link</button><button class="copy" id="disc">Disconnect</button></div>
+        <div class="hint">Send the team link to everyone once. It connects their Spec Library to this sheet.</div>
+      </div>
+    </section>
+  </div>
+  <div id="out"></div>
+</main>
+<script src="../shared/tool.js"></script>
+<script>
+{
+const KEY = 'ah-specs-v1';
+// first nine match the Specs card in Image Studio
+const FIELDS = [['display', 'Display'], ['processor', 'Processor'], ['ram', 'RAM'], ['storage', 'Storage'], ['cameras', 'Cameras'], ['battery', 'Battery'], ['charging', 'Charging'], ['software', 'Software'], ['dimensions', 'Dimensions'], ['weight', 'Weight'], ['colors', 'Colors'], ['price', 'Price']];
+const CARD = ['display', 'processor', 'ram', 'storage', 'cameras', 'battery', 'charging', 'colors', 'price'];
+const ALIAS = { display: /^(display|screen)/i, processor: /^(processor|chip|chipset|soc|cpu)/i, ram: /^(ram|memory)/i, storage: /^storage/i, cameras: /^camera/i, battery: /^battery/i, charging: /^charging/i, software: /^(software|os|android)/i, dimensions: /^(dimensions|size)/i, weight: /^weight/i, colors: /^colou?rs?/i, price: /^price/i };
+const st = Object.assign({ local: [], sheet: null, cache: null, a: '', b: '' }, store.get(KEY)), save = () => store.set(KEY, st);
+let editing = null, busy = false, err = '';
+const label = k => (FIELDS.find(f => f[0] === k) || [0, k])[1];
+const sheetRows = () => st.sheet && st.cache && st.cache.id === st.sheet.id && st.cache.gid === st.sheet.gid ? st.cache.rows : [];
+const all = () => [...sheetRows(), ...st.local].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true, sensitivity: 'base' }));
+const byId = id => all().find(p => p.id === id);
+
+/* ---------- sheet ---------- */
+function csv(t) { const rows = []; let row = [], f = '', q = false; for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; } else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; } else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; } else if (c !== '\r') f += c; } if (f || row.length) { row.push(f); rows.push(row); } return rows; }
+function parse(t) {
+  const [head = [], ...rows] = csv(t), H = head.map(h => h.trim()), nameCol = Math.max(0, H.findIndex(h => /^(phone|device|model|product|name)/i.test(h)));
+  const src = H.findIndex(h => /^source/i.test(h)), used = new Set(), keys = H.map((h, i) => { if (i === nameCol || i === src || !h) return null; const k = (FIELDS.find(([k]) => !used.has(k) && ALIAS[k].test(h)) || [])[0]; if (k) used.add(k); return k || h.slice(0, 40); });
+  const seen = {}, out = [];
+  rows.forEach(r => { const name = (r[nameCol] || '').trim().slice(0, 80); if (!name) return; const v = {}; keys.forEach((k, i) => { const x = (r[i] || '').trim(); if (k && x) v[k] = x.slice(0, 300); }); let id = 's:' + name.toLowerCase(); seen[id] = (seen[id] || 0) + 1; if (seen[id] > 1) id += '#' + seen[id]; const s = src >= 0 && /^https?:\/\//i.test(r[src] || '') ? r[src].trim() : ''; out.push({ id, name, v, src: s }); });
+  return { rows: out, head: H };
+}
+const sheetUrl = () => `https://docs.google.com/spreadsheets/d/${st.sheet.id}/edit#gid=${st.sheet.gid}`;
+function parseLink(s) { s = s.trim(); const m = s.match(/\/d\/([\w-]{25,})/) || s.match(/^([\w-]{25,})$/), g = s.match(/[#&?]gid=(\d+)/); return m ? { id: m[1], gid: g ? g[1] : '0' } : null; }
+async function load(loud) {
+  if (!st.sheet || busy) return; busy = true; err = ''; const sh = st.sheet; drawSheet();
+  try {
+    const r = await fetch(`https://docs.google.com/spreadsheets/d/${sh.id}/export?format=csv&gid=${sh.gid}`, { cache: 'no-store' }); if (!r.ok) throw 0;
+    const t = await r.text(); if (/^\s*</.test(t)) throw 0;
+    if (st.sheet === sh) { st.cache = { ...sh, at: Date.now(), ...parse(t) }; save(); if (loud) toast(`Loaded ${st.cache.rows.length} phone${st.cache.rows.length === 1 ? '' : 's'}`); }
+  } catch (e) { err = navigator.onLine === false ? 'You’re offline. Showing the last copy.' : 'Couldn’t read the sheet. In the sheet, choose Share and set General access to “Anyone with the link”.'; }
+  busy = false; draw(!editing);
+}
+function drawSheet() {
+  $('#off').hidden = !!st.sheet; $('#on').hidden = !st.sheet; if (!st.sheet) return;
+  $('#open').href = sheetUrl(); const s = $('#stat'), n = sheetRows().length; s.classList.toggle('err', !!err);
+  s.textContent = err || (busy ? 'Loading the sheet…' : `${n} phone${n === 1 ? '' : 's'} in the sheet. Updated ${new Date((st.cache || {}).at || Date.now()).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`);
+}
+
+/* ---------- list + table ---------- */
+function drawList() {
+  const words = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean), ps = all(), show = ps.filter(p => words.every(w => p.name.toLowerCase().includes(w)));
+  $('#n').textContent = ps.length || '';
+  $('#list').innerHTML = show.map(p => `<button data-id="${esc(p.id)}" aria-pressed="${p.id === st.a}"><span>${esc(p.name)}</span>${p.id.startsWith('l:') ? '<small>This device</small>' : ''}</button>`).join('') || `<div class="empty">${ps.length ? 'No phone matches that.' : 'No phones saved yet.'}</div>`;
+}
+function rowsFor(a, b) { const keys = [...FIELDS.map(f => f[0]), ...Object.keys({ ...a.v, ...(b ? b.v : {}) }).filter(k => !FIELDS.some(f => f[0] === k))]; return keys.map(k => [label(k), a.v[k] || '', b ? b.v[k] || '' : null]).filter(r => r[1] || r[2]); }
+function tableHtml(a, b) { const cell = x => esc(x || 'Not listed').replace(/\n/g, '<br>'); return `<table><thead><tr><th>${b ? 'Spec' : 'Specs'}</th><th>${esc(a.name)}</th>${b ? `<th>${esc(b.name)}</th>` : ''}</tr></thead><tbody>${rowsFor(a, b).map(r => `<tr><td>${esc(r[0])}</td><td>${cell(r[1])}</td>${b ? `<td>${cell(r[2])}</td>` : ''}</tr>`).join('')}</tbody></table>`; }
+const tableText = (a, b) => [[b ? 'Spec' : 'Specs', a.name, ...(b ? [b.name] : [])], ...rowsFor(a, b).map(r => [r[0], r[1] || 'Not listed', ...(b ? [r[2] || 'Not listed'] : [])])].map(r => r.map(c => c.replace(/\s+/g, ' ')).join('\t')).join('\n');
+function cardUrl(a, b) { const q = new URLSearchParams({ mode: b ? 'vs' : 'single', a: a.name, b: b ? b.name : '' }); CARD.forEach(k => { q.set(k + '.a', a.v[k] || ''); if (b) q.set(k + '.b', b.v[k] || ''); }); return '../image-studio/#specs?' + q; }
+function drawOut() {
+  const a = byId(st.a), out = $('#out');
+  if (!a) { out.innerHTML = `<div class="blank"><h2>${all().length ? 'Pick a phone' : 'Save a phone’s specs once'}</h2>${all().length ? 'You’ll get a table for your article and a Specs card for Image Studio.' : 'Then use them for spec tables, comparisons and Specs cards. Connect the team sheet or add your first phone.'}</div>`; return; }
+  let b = byId(st.b); if (b === a) b = null; const rows = rowsFor(a, b), local = a.id.startsWith('l:');
+  out.innerHTML = `<section class="card"><div class="title"><h2>${esc(a.name)}${b ? ' vs ' + esc(b.name) : ''}</h2>${all().length > 1 ? `<select id="cmp" aria-label="Compare with"><option value="">Compare with…</option>${all().filter(p => p !== a).map(p => `<option value="${esc(p.id)}"${p === b ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>` : ''}</div>
+    <div class="scroll"><table>${b ? `<thead><tr><th></th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr></thead>` : ''}<tbody>${rows.map(r => `<tr><th scope="row">${esc(r[0])}</th>${r.slice(1).filter(x => x !== null).map(x => `<td${x ? '' : ' class="none"'}>${esc(x || 'Not listed').replace(/\n/g, '<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="row-btns"><button class="primary" data-do="table">Copy table</button><a class="secondary" href="${esc(cardUrl(a, b))}">Make a Specs card</a><button class="secondary" data-do="html">Copy as HTML</button></div>
+    <div class="hint">Copy table pastes as a real table in WordPress and Google Docs.${a.src ? ` <a href="${esc(a.src)}" target="_blank" rel="noopener noreferrer" style="color:inherit">Source for ${esc(a.name)}</a>` : ''}</div>
+    ${local ? `<div class="row-btns" style="border-top:1px solid var(--line);padding-top:14px"><button class="copy" data-do="row">Copy row for the sheet</button><button class="copy" data-do="edit">Edit</button><button class="copy" data-do="del">Delete</button></div><div class="hint">${esc(a.name)} is saved on this device only. To share it, copy the row, then paste it into the first empty row of the team sheet.</div>` : ''}</section>`;
+}
+function draw(out = true) { drawList(); drawSheet(); if (out) drawOut(); }
+
+/* ---------- add / edit ---------- */
+function form(p) {
+  editing = p || { id: '', name: '', v: {} };
+  const ph = { display: '6.8-inch OLED, 120Hz', battery: '5,000mAh', charging: '45W wired, 15W wireless', price: '$999', ram: '12GB', storage: '256GB, 512GB' };
+  $('#out').innerHTML = `<form class="card" id="form"><h2>${p ? 'Edit phone' : 'Add a phone'}</h2><div class="lbl"><label for="f-name">Phone</label></div><input type="text" id="f-name" value="${esc(editing.name)}" maxlength="80" autocomplete="off"><div class="two">${FIELDS.map(([k, l]) => `<div><div class="lbl"><label for="f-${k}">${l}</label></div><input type="text" id="f-${k}" value="${esc(editing.v[k] || '')}" placeholder="${ph[k] ? 'e.g. ' + ph[k] : ''}" maxlength="300" autocomplete="off"></div>`).join('')}</div><div class="row-btns"><button class="primary" type="submit">Save phone</button><button class="secondary" type="button" data-do="cancel">Cancel</button></div><div class="hint">Leave out anything you don’t know yet.</div></form>`;
+  $('#f-name').focus();
+  if (innerWidth <= 860) $('#out').scrollIntoView();
+}
+function sheetRow(p) {
+  const H = st.sheet && st.cache && st.cache.head && st.cache.head.length > 1 ? st.cache.head : ['Phone', ...FIELDS.map(f => f[1]), 'Source'], used = new Set();
+  let named = false; return H.map(h => { if (!named && /^(phone|device|model|product|name)/i.test(h)) { named = true; return p.name; } const f = FIELDS.find(([k]) => !used.has(k) && ALIAS[k].test(h)); if (f) used.add(f[0]); return f ? p.v[f[0]] || '' : ''; }).map(c => c.replace(/\s+/g, ' ')).join('\t');
+}
+$('#out').addEventListener('submit', e => {
+  e.preventDefault(); const name = $('#f-name').value.trim(); if (!name) { toast('Give the phone a name first.'); $('#f-name').focus(); return; }
+  const v = {}; FIELDS.forEach(([k]) => { const x = $('#f-' + k).value.trim(); if (x) v[k] = x; });
+  const p = { id: editing.id || 'l:' + Date.now().toString(36), name, v }, i = st.local.findIndex(x => x.id === p.id); i < 0 ? st.local.push(p) : st.local[i] = p;
+  editing = null; st.a = p.id; save(); draw(); toast('Saved ' + name);
+});
+$('#out').addEventListener('change', e => { if (e.target.id === 'cmp') { st.b = e.target.value; save(); drawOut(); } });
+$('#out').addEventListener('click', e => {
+  const b = e.target.closest('[data-do]'); if (!b) return; const a = byId(st.a), d = b.dataset.do; let o = byId(st.b); if (o === a) o = null;
+  if (d === 'table') copy(b, tableText(a, o), tableHtml(a, o));
+  if (d === 'html') copy(b, tableHtml(a, o));
+  if (d === 'row') copy(b, sheetRow(a));
+  if (d === 'edit') form(a);
+  if (d === 'cancel') { editing = null; drawOut(); }
+  if (d === 'del') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; } st.local = st.local.filter(p => p !== a); st.a = ''; save(); draw(); toast('Deleted ' + a.name); }
+});
+$('#list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; editing = null; st.a = b.dataset.id; if (st.b === st.a) st.b = ''; save(); draw(); if (innerWidth <= 860) $('#out').scrollIntoView(); });
+$('#q').addEventListener('input', drawList);
+$('#add').addEventListener('click', () => form());
+$('#off').addEventListener('submit', e => { e.preventDefault(); const p = parseLink($('#link').value); if (!p) { toast('That doesn’t look like a Google Sheet link.'); return; } st.sheet = p; save(); $('#link').value = ''; load(true); });
+$('#refresh').addEventListener('click', () => load(true));
+$('#team').addEventListener('click', e => copy(e.currentTarget, `${location.origin}${location.pathname}#sheet=${st.sheet.id}.${st.sheet.gid}`));
+$('#disc').addEventListener('click', () => { st.sheet = st.cache = null; err = ''; save(); draw(!editing); toast('Sheet disconnected'); });
+function hash() { const m = location.hash.match(/^#sheet=([\w-]{25,})(?:\.(\d+))?$/); if (!m) return; st.sheet = { id: m[1], gid: m[2] || '0' }; save(); history.replaceState(null, '', location.pathname); toast('Connected to the team sheet'); load(); }
+addEventListener('hashchange', hash);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && st.sheet && (!st.cache || Date.now() - st.cache.at > 6e4)) load(); });
+draw(); hash(); load();
+}
+</script>
+</body>
+</html>

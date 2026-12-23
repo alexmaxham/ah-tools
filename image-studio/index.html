@@ -1302,6 +1302,10 @@ try {
   if (m && T(m[1])) {
     S.tool = m[1]; const q = new URLSearchParams(m[2]), o = S.opt[m[1]];
     for (const [k, v] of q) if (k in T(m[1]).def && typeof T(m[1]).def[k] !== 'object') o[k] = typeof T(m[1]).def[k] === 'number' ? +v : typeof T(m[1]).def[k] === 'boolean' ? v === '1' || v === 'true' : v.slice(0, 200);
+    if (m[1] === 'specs' && [...q.keys()].some(k => k.includes('.'))) {   // from the Spec Library: display.a=…&display.b=…
+      o.specs = {}; o.title = '';
+      for (const [f] of SPEC_FIELDS) specOf(o, f), ['a', 'b'].forEach(side => { o.specs[f][side] = (q.get(f + '.' + side) || '').slice(0, 200); });
+    }
     history.replaceState(null, '', location.pathname); persist();
   }
 } catch (e) {}

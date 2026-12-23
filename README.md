@@ -6,6 +6,9 @@ Browser tools for Android Headlines. They run on phones, tablets and computers, 
 - [Deal Helper](deal-helper/): cleans product links, adds the Amazon affiliate tag, and drafts headlines, a social post and the article intro. Opens the deal image in Image Studio with the details filled in.
 - [Embargo Clock](embargo/): embargo and launch times across time zones, with live countdowns, calendar files and share links.
 - [Category & Tag Links](links/): every Android Headlines category, plus tags with 20 or more articles, from A to Z. `links/terms.json` is the saved list; the page loads the current one from the site when it opens.
+- [Article Finder](articles/): see if AH already covered a story, and get links for your draft.
+- [Spec Library](specs/): save a phone’s specs once, then use them in tables and Specs cards.
+- [Converter](convert/): turn foreign prices and metric sizes into article-ready text.
 
 To try a tool locally, run `python3 -m http.server 8790` in this folder and open http://localhost:8790/.
 

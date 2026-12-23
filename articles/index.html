@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AH Article Finder</title>
+<link rel="icon" href="../image-studio/assets/ah-icon.png">
+<link rel="apple-touch-icon" href="../image-studio/assets/ah-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/tool.css">
+<style>
+.verdict{border-radius:18px;border:1px solid var(--line);border-left:5px solid var(--mute);background:var(--panel);padding:18px 20px;margin-bottom:14px}
+.verdict h2{font-size:22px;margin-bottom:3px}
+.verdict p{margin:0;color:var(--dim)}
+.verdict.hot{border-left-color:var(--red)}.verdict.warm{border-left-color:#FFB547}.verdict.clear{border-left-color:var(--ok)}
+.art{display:flex;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}
+.art>div{flex:1}
+.art a.t{font:600 16px/1.35 Archivo,sans-serif;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.art a.t:hover{text-decoration:underline;text-underline-offset:3px}
+.art small{display:block;color:var(--dim);font-size:13px;margin-top:3px}
+.art mark{background:none;color:#FF9A9D}
+.gh{font-size:15px;margin:22px 0 2px;color:var(--dim)}
+.gh:first-child{margin-top:0}
+.term{display:inline-flex;align-items:center;border:1px solid var(--line2);border-radius:10px;background:var(--panel);overflow:hidden}
+.term a{color:var(--ink);text-decoration:none;padding:8px 4px 8px 12px;font-size:14px}
+.term a:hover{text-decoration:underline}
+.term .copy{border:0;background:none;color:var(--dim);font-size:12.5px;padding:0 11px}
+</style>
+</head>
+<body>
+<header><a class="home" href="../" title="All AH tools"><img src="../image-studio/assets/ah-logo-white.png" alt="Android Headlines"><h1>Article Finder</h1></a></header>
+<main>
+  <section class="card">
+    <div class="seg" role="group" aria-label="What to do"><button data-m="check">Have we covered this?</button><button data-m="links">Find links for a draft</button></div>
+    <form id="f-check">
+      <div class="lbl"><label for="q">Headline or topic</label></div>
+      <textarea id="q" rows="2" placeholder="e.g. Galaxy S27 Ultra battery size leaks"></textarea>
+      <div class="lbl"><label for="when">Look back</label></div>
+      <select id="when"><option value="7">1 week</option><option value="30">1 month</option><option value="365" selected>1 year</option><option value="0">All time</option></select>
+      <button class="primary wide" type="submit">Check</button>
+      <div class="hint">Searches the headlines of published articles.</div>
+    </form>
+    <form id="f-links" hidden>
+      <div class="lbl"><label for="draft">Your draft</label></div>
+      <textarea id="draft" rows="12" placeholder="Paste the article, or just the headline and first few paragraphs"></textarea>
+      <button class="primary wide" type="submit">Find links</button>
+      <div class="hint">Your draft stays in this browser. Only the product and topic names in it are searched on androidheadlines.com.</div>
+    </form>
+  </section>
+  <div id="out" aria-live="polite"></div>
+</main>
+<script src="../shared/tool.js"></script>
+<script>
+{
+const API = 'https://www.androidheadlines.com/wp-json/wp/v2/posts', SITE = 'https://www.androidheadlines.com/', KEY = 'ah-articles-v1', DAY = 864e5;
+const st = store.get(KEY), text = h => new DOMParser().parseFromString(h, 'text/html').body.textContent.trim();
+let run = 0;
+const STOP = new Set(`a an the and or but if of to in on at by for from with without into over under after before about as is are was were be been being it its this that these those there here their they them his her our your you we i he she who what when where why how which will would can could may might should must do does did done has have had not no yes than then so just now new more most very all any some own out up down off get gets getting got make makes made says said say here's heres it's latest finally officially reportedly today week month year first also still even only other another one two ones while during because via vs per let lets like really being much many every both between through again back way want need use using used according adds launches`.split(/\s+/));
+const norm = s => s.toLowerCase().replace(/[’‘]/g, "'").replace(/'s\b/g, '');
+const tokens = s => (norm(s).match(/[\p{L}\p{N}][\p{L}\p{N}.+]*/gu) || []).map(w => w.replace(/\.+$/, ''));
+const stem = w => /\d/.test(w) || w.length < 5 ? w : w.replace(/(ings?|ed|es|s|e)$/, m => w.length - m.length >= 4 ? '' : m);
+const keyWords = s => [...new Set(tokens(s).filter(w => (w.length > 1 || /\d/.test(w)) && !STOP.has(w)).map(stem))];
+const shown = (q, ws) => ws.map(w => tokens(q).find(t => stem(t) === w) || w).join(', ');   // full words for display
+const has = (titleTokens, w) => titleTokens.some(t => /\d/.test(w) || w.length < 4 ? t === w || t === w + 's' : t.startsWith(w));
+
+async function pool(jobs, n = 5) { const out = []; let i = 0; await Promise.all(Array.from({ length: Math.min(n, jobs.length) }, async () => { while (i < jobs.length) { const k = i++; out[k] = await jobs[k](); } })); return out; }
+async function posts(params) {
+  const p = new URLSearchParams({ per_page: 20, _fields: 'id,date_gmt,link,title,yoast_head_json.author', search_columns: 'post_title', ...params });
+  if (p.get('search_columns') === '') p.delete('search_columns');
+  const r = await fetch(API + '?' + p); if (!r.ok) throw new Error(r.status);
+  return { total: +r.headers.get('X-WP-Total') || 0, rows: (await r.json()).filter(x => String(x.link).startsWith(SITE)).map(x => ({ id: x.id, t: Date.parse(x.date_gmt + 'Z'), link: x.link, title: text(x.title.rendered), by: (x.yoast_head_json || {}).author || '' })) };
+}
+const merge = lists => [...new Map(lists.flat().map(a => [a.id, a])).values()];
+const ago = t => { const d = Math.floor((Date.now() - t) / DAY), day = new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); return d < 1 ? 'Today' : d < 2 ? 'Yesterday' : d < 45 ? `${d} days ago (${day})` : day; };
+const art = (a, extra) => `<div class="art"><div><a class="t" href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.title)}</a><small>${ago(a.t)}${a.by ? ' · ' + esc(a.by) : ''}${extra || ''}</small></div><button class="copy" data-copy="${esc(a.link)}" aria-label="Copy link to ${esc(a.title)}">Copy link</button></div>`;
+const blank = (h, p) => `<div class="blank"><h2>${h}</h2>${p}</div>`;
+const START = { check: ['See if AH already ran it', 'Type a headline or topic and you’ll see the closest articles, who wrote them and when.'], links: ['Get links for your article', 'Paste a draft and you’ll get AH articles to link to, plus matching categories and tags.'] };
+
+/* ---------- have we covered this? ---------- */
+async function check(deep) {
+  const q = $('#q').value.trim(), words = keyWords(q).slice(0, 9), me = ++run, days = +$('#when').value;
+  if (!words.length) { toast('Type a product or topic first.'); $('#q').focus(); return; }
+  const span = days ? { after: new Date(Date.now() - days * DAY).toISOString().slice(0, 19) } : {};
+  $('#out').innerHTML = blank('Checking…', deep ? 'Searching inside articles takes up to 15 seconds.' : 'Searching AH headlines.');
+  if (deep) {
+    const r = await posts({ search: words.join(' '), search_columns: '', orderby: 'relevance', ...span }); if (me !== run) return;
+    $('#out').innerHTML = `<div class="verdict"><h2>${r.total ? `${r.total.toLocaleString('en-US')} article${r.total === 1 ? ' mentions' : 's mention'} all of these words` : 'No article mentions all of these words'}</h2><p>Searched: ${esc(shown(q, words))}</p></div>` + (r.rows.length ? `<section class="card">${r.rows.map(a => art(a)).join('')}</section>` : ''); return;
+  }
+  // how rare each word is in AH headlines decides how much it counts
+  const counts = await pool(words.map(w => () => posts({ search: w, per_page: 1 }).then(r => r.total))); if (me !== run) return;
+  const W = words.map((w, i) => ({ w, n: counts[i], v: Math.log(200000 / (counts[i] + 20)) })), rare = W.filter(x => x.n).sort((a, b) => a.n - b.n).map(x => x.w);
+  const sets = new Map(), add = a => { if (a.length) sets.set([...a].sort().join(' '), a.join(' ')); };
+  add(rare); add(rare.slice(0, 3)); for (let i = 0; i < Math.min(4, rare.length); i++) for (let j = i + 1; j < Math.min(4, rare.length); j++) add([rare[i], rare[j]]);
+  if (rare.length < 3) rare.forEach(w => add([w]));
+  const found = merge((await pool([...sets.values()].map(s => () => posts({ search: s, ...span })))).map(r => r.rows)); if (me !== run) return;
+  const sum = W.reduce((s, x) => s + x.v, 0);
+  found.forEach(a => { const t = tokens(a.title); a.s = W.reduce((s, x) => s + (has(t, x.w) ? x.v : 0), 0) / sum; });
+  const order = (a, b) => b.t - a.t, close = found.filter(a => a.s >= .74).sort(order), near = found.filter(a => a.s < .74 && a.s >= .4).sort((a, b) => b.s - a.s || b.t - a.t).slice(0, 12), newest = close[0];
+  const fresh = newest && Date.now() - newest.t < 30 * DAY, few = words.length < 3;
+  const head = !close.length ? ['clear', 'No close match found', `${days ? 'Nothing in the time you picked' : 'Nothing'} has a headline this similar. It could still be mentioned inside another article.`]
+    : few ? ['', `${close.length}${close.length >= 20 ? '+' : ''} headline${close.length > 1 ? 's match' : ' matches'}`, 'That’s a broad search. Add what the news is, like “price” or “battery”, for a clearer answer.']
+    : fresh ? ['hot', 'This looks covered', `${close.length} close match${close.length > 1 ? 'es' : ''}. The newest is from ${ago(newest.t).toLowerCase().replace(/ \(.*/, '')}.`]
+    : ['warm', 'Covered before, but not lately', `${close.length} close match${close.length > 1 ? 'es' : ''}. The newest is from ${new Date(newest.t).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.`];
+  const unknown = W.filter(x => !x.n).map(x => x.w);
+  $('#out').innerHTML = `<div class="verdict ${head[0]}"><h2>${head[1]}</h2><p>${head[2]}${unknown.length ? ` No AH headline has ever used: ${esc(shown(q, unknown))}.` : ''}</p></div>`
+    + (close.length || near.length ? `<section class="card">${close.length ? `<h3 class="gh">Close matches</h3>${close.slice(0, 20).map(a => art(a)).join('')}` : ''}${near.length ? `<h3 class="gh">Related</h3>${near.map(a => art(a)).join('')}` : ''}</section>` : '')
+    + '<div class="row-btns"><button class="secondary" id="deep">Search inside articles too</button></div>';
+}
+
+/* ---------- links for a draft ---------- */
+let termsP;
+const terms = () => termsP ||= fetch('../links/terms.json').then(r => r.json()).then(d => d.rows).catch(() => { termsP = null; return []; });
+const rx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const countOf = (hay, name) => (hay.match(new RegExp(`(?<![\\p{L}\\p{N}])${rx(norm(name))}(?![\\p{L}\\p{N}])`, 'gu')) || []).length;
+const LOOSE = /^(android|ai|ads|apps?|news|android news|reviews?|deals?|features?|updates?|launch|phones?|smartphones?|leaks?|rumors?|tech|technology|video|camera|battery|display|event|sales?|opinion|guides?)$/i;
+async function links() {
+  const raw = $('#draft').value.trim(), me = ++run;
+  if (keyWords(raw).length < 2) { toast('Paste a little more of your draft first.'); $('#draft').focus(); return; }
+  $('#out').innerHTML = blank('Finding links…', 'Matching your draft with AH articles.');
+  const body = norm(raw), lead = norm(raw.slice(0, 250)), tf = new Map(); tokens(raw).forEach(w => { if (!STOP.has(w) && w.length > 1) tf.set(stem(w), (tf.get(stem(w)) || 0) + 1); });
+  const list = await terms(); if (me !== run) return;
+  const ph = new Map(), put = (name, n) => { const k = norm(name).trim(); if (n && k.length > 2 && !ph.has(k)) ph.set(k, { name: (raw.match(new RegExp(rx(name.trim()), 'i')) || [name.trim()])[0], n }); };
+  // product-like names: runs of capitalized words and model numbers, inside one sentence
+  for (const s of raw.replace(/https?:\/\/\S+/g, ' ').split(/[\n.!?:;,()"“”]+(?:\s|$)/)) for (const m of s.match(/(?:\p{Lu}[\p{L}\p{N}+-]*|[a-z]\p{Lu}[\p{L}\p{N}]*|\d+[\p{L}]*)(?:\s(?:\p{Lu}[\p{L}\p{N}+-]*|[a-z]\p{Lu}[\p{L}\p{N}]*|\d+[\p{L}]*))+/gu) || []) {
+    const p = m.replace(/[’']s$/, '').split(/\s/); while (p.length && (STOP.has(norm(p[0])) || /^\d+$/.test(p[0]))) p.shift(); while (p.length && STOP.has(norm(p[p.length - 1]))) p.pop();
+    if (p.length > 1 && p.length < 6) put(p.join(' '), countOf(body, p.join(' ')));
+  }
+  const hits = list.map(r => ({ r, n: countOf(body, r[2]) })).filter(x => x.n && x.r[2].length > 1);
+  hits.forEach(x => { if (!LOOSE.test(x.r[2])) put(x.r[2], x.n); });
+  let phrases = [...ph.values()].map(p => ({ ...p, w: keyWords(p.name), v: Math.min(p.n, 5) + (lead.includes(norm(p.name)) ? 4 : 0) + Math.min(tokens(p.name).length, 4) * .8 + (/\d/.test(p.name) ? 1.5 : 0) })).filter(p => p.w.length);
+  phrases = phrases.filter(p => !phrases.some(o => o !== p && o.n >= p.n && norm(o.name) !== norm(p.name) && norm(o.name).includes(norm(p.name)))).sort((a, b) => b.v - a.v).slice(0, 7);
+  if (!phrases.length) { const top = [...tf].sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]); phrases = [{ name: top.slice(0, 2).join(' '), w: top.slice(0, 2), v: 3 }, { name: top.slice(0, 1).join(' '), w: top.slice(0, 1), v: 1 }]; }
+  // also look for the headline's own topic ("Galaxy S27 Ultra" + "battery")
+  const headWords = keyWords(raw.split('\n')[0].slice(0, 200)).filter(w => !phrases[0].w.includes(w)).sort((a, b) => (tf.get(b) || 0) - (tf.get(a) || 0)).slice(0, 4);
+  const searches = [...phrases.map(p => p.w), ...headWords.map(w => [...phrases[0].w, w])];
+  const res = await pool(searches.map(w => () => posts({ search: w.join(' '), per_page: 25 }))); if (me !== run) return;
+  const arts = merge(res.map(r => r.rows)).filter(a => !raw.includes(a.link.replace(/^https?:\/\/(www\.)?/, '')) && norm(a.title) !== norm(raw.split('\n')[0]).trim());
+  arts.forEach(a => {
+    const t = tokens(a.title), m = phrases.filter(p => p.w.every(w => has(t, w)));
+    a.on = m.find(p => p.w.length > 1) || m[0]; a.topic = headWords.filter(w => has(t, w)).length; const words = [...tf].filter(([w]) => has(t, w));
+    a.s = Math.min(a.topic, 2) * 2.5 + m.reduce((s, p) => s + p.v, 0) + words.reduce((s, [, n]) => s + Math.min(1.6, .5 + Math.log(n)), 0) * 1.3 - Math.min(3, (Date.now() - a.t) / DAY / 240)
+      + (/\breview\b|\bhands-on\b|\beverything\b|\bbest\b|\bhow to\b/i.test(a.title) ? 1.5 : 0) - (/\$\d|% off|\bdeals?\b|\bsave\b|\bdiscount/i.test(a.title) ? 4 : 0);
+  });
+  // best first, but only a few articles per name so the links are spread out
+  const per = new Map(), best = arts.filter(a => a.on).sort((a, b) => b.s - a.s).filter(a => { const n = per.get(a.on) || 0; per.set(a.on, n + 1); return n < (phrases.length < 3 ? 8 : a.on.w.length > 1 ? 4 : 2); }).slice(0, 14);
+  const tags = hits.filter(x => !/^category\/(all-news|news$)/.test(x.r[3])).sort((a, b) => (lead.includes(norm(b.r[2])) - lead.includes(norm(a.r[2]))) || tokens(b.r[2]).length - tokens(a.r[2]).length || b.n - a.n || b.r[4] - a.r[4]).filter((x, i, l) => l.findIndex(y => norm(y.r[2]) === norm(x.r[2])) === i).slice(0, 10);
+  $('#out').innerHTML = (best.length ? `<section class="card"><h2>Articles to link <small>best first</small></h2>${best.map(a => art(a, ` · link on <mark>${esc(a.on.name)}</mark>`)).join('')}</section>` : blank('No matching articles', 'Try pasting more of the draft, or check that product names are written in full.'))
+    + (tags.length ? `<section class="card"><h2>Categories and tags</h2><div class="chips">${tags.map(({ r }) => `<span class="term"><a href="${esc(SITE + r[3])}" target="_blank" rel="noopener" title="${r[0] === 'c' ? 'Category' : 'Tag'}, ${r[4].toLocaleString('en-US')} articles">${esc(r[2])}</a><button class="copy" data-copy="${esc(SITE + r[3])}" aria-label="Copy link to ${esc(r[2])}">Copy</button></span>`).join('')}</div><div class="hint"><a href="../links/" style="color:inherit">See every category and tag</a></div></section>` : '');
+}
+
+const go = (fn, ...a) => { const n = run + 1; fn(...a).catch(() => { if (n === run) $('#out').innerHTML = blank('Couldn’t reach androidheadlines.com', 'Check your connection and try again.'); }); };
+function mode(m) { st.mode = m; store.set(KEY, { mode: m }); run++; document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m))); $('#f-check').hidden = m !== 'check'; $('#f-links').hidden = m !== 'links'; $('#out').innerHTML = blank(...START[m]); }
+document.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => mode(b.dataset.m)));
+$('#f-check').addEventListener('submit', e => { e.preventDefault(); go(check); });
+$('#f-links').addEventListener('submit', e => { e.preventDefault(); go(links); });
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(check); } });
+$('#out').addEventListener('click', e => { const c = e.target.closest('[data-copy]'); if (c) copy(c, c.dataset.copy); if (e.target.closest('#deep')) go(check, true); });
+mode(st.mode === 'links' ? 'links' : 'check');
+}
+</script>
+</body>
+</html>
