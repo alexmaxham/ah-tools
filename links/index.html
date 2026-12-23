@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AH Category &amp; Tag Links</title>
+<link rel="icon" href="../image-studio/assets/ah-icon.png">
+<link rel="apple-touch-icon" href="../image-studio/assets/ah-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0E0E10;--panel:#17171A;--line:#2C2C31;--line2:#3A3A40;--ink:#F4F4F5;--dim:#A1A1A8;--mute:#85858D;--red:#E6232A;--red2:#FF3B41;--ok:#3DD68C}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--red2);outline-offset:2px}
+h1,h2{font-family:Archivo,system-ui,sans-serif;margin:0}
+header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line);background:#0B0B0D}
+header a{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none}
+header img{height:28px}
+header h1{font-size:17px;font-weight:700}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.in{max-width:1180px;margin:0 auto;padding:0 20px}
+.bar .in{padding-top:14px;padding-bottom:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#q{flex:1 1 260px;min-height:46px;border-radius:11px;border:1px solid var(--line2);background:var(--panel);padding:8px 14px;font-size:16px}
+.seg{display:flex;gap:6px}
+.seg button{border:1px solid var(--line2);background:var(--panel);border-radius:20px;min-height:40px;padding:4px 14px;font-size:14px;color:var(--dim)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink)}
+.az{display:flex;gap:2px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.az button{flex:1 0 32px;border:0;background:none;border-radius:8px;min-height:36px;padding:0;font:700 14px Archivo,sans-serif;color:var(--dim)}
+.az button:hover:not(:disabled){background:var(--red);color:#fff}
+.az button:disabled{opacity:.3;cursor:default}
+.info{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center;color:var(--dim);font-size:13.5px;padding-top:16px;padding-bottom:4px}
+.info label{display:flex;gap:8px;align-items:center;min-height:32px;cursor:pointer}
+.info input{width:18px;height:18px;margin:0;accent-color:var(--red)}
+.info button{border:0;background:none;padding:6px 0;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.info button:disabled{opacity:.6;text-decoration:none;cursor:default}
+main{padding-bottom:60px!important}
+section{padding-top:20px}
+section h2{font-size:24px;font-weight:800;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:6px}
+ul{list-style:none;margin:0;padding:0;columns:3 300px;column-gap:28px}
+li{break-inside:avoid;display:flex;align-items:center;gap:8px;min-height:36px}
+li a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px;overflow-wrap:anywhere;padding:5px 0}
+li a:hover{color:#FF8A8D;text-decoration-color:currentColor}
+li a:visited{color:#C9C9CF}
+.c{font-size:11.5px;color:#FFB3B5;border:1px solid #7a2a2d;border-radius:5px;padding:0 5px;flex:none}
+.n{color:var(--mute);font-size:12.5px;font-variant-numeric:tabular-nums;flex:none}
+.cp{margin-left:auto;flex:none;border:1px solid transparent;background:none;border-radius:8px;min-height:32px;padding:0 9px;font-size:12.5px;color:var(--mute)}
+li:hover .cp,.cp:focus-visible{border-color:var(--line2);color:var(--ink)}
+.cp.done{color:var(--ok)!important}
+.empty{text-align:center;color:var(--dim);padding:60px 0}
+@media (max-width:640px){.in{padding-left:14px;padding-right:14px}header{padding:12px 14px}ul{columns:1}li{min-height:44px}.cp{min-height:40px;border-color:var(--line)}}
+</style>
+</head>
+<body>
+<header><a href="../"><img src="../image-studio/assets/ah-logo-white.png" alt="Android Headlines tools"></a><h1>Category &amp; Tag Links</h1></header>
+<div class="bar"><div class="in">
+  <div class="row">
+    <input type="search" id="q" placeholder="Find a category or tag" aria-label="Find a category or tag" autocomplete="off" spellcheck="false">
+    <div class="seg" id="seg"><button data-k="" aria-pressed="true">All</button><button data-k="c" aria-pressed="false">Categories</button><button data-k="t" aria-pressed="false">Tags</button></div>
+  </div>
+  <nav class="az" id="az" aria-label="Jump to a letter"></nav>
+</div></div>
+<div class="in info"><span id="count" role="status">Loading…</span><label id="emptyl"><input type="checkbox" id="empty"><span id="emptyt"></span></label><button id="refresh" hidden>Update the full list</button></div>
+<main class="in" id="list"></main>
+<script>
+{
+const $ = s => document.querySelector(s), BASE = 'https://www.androidheadlines.com/', API = BASE + 'wp-json/wp/v2/', KEY = 'ah-links-v1';
+const NAMES = { c: 'categories', t: 'tags' }, LETTERS = ['0–9', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+let rows = [], date = '', kind = '', busy = false;   // row: [kind, id, name, path, count, parent]
+const text = h => new DOMParser().parseFromString(h, 'text/html').body.textContent.trim();
+const cmp = new Intl.Collator('en', { sensitivity: 'base', numeric: true, ignorePunctuation: true }).compare;
+const letter = n => { const c = n.normalize('NFD').replace(/^[^\p{L}\p{N}]+/u, '')[0] || ''; return /[a-z]/i.test(c) ? c.toUpperCase() : '0–9'; };
+const today = () => new Date().toLocaleDateString('en-CA');
+
+function render() {
+  const words = $('#q').value.trim().toLowerCase().split(/\s+/).filter(Boolean), showEmpty = $('#empty').checked;
+  const hit = rows.filter(r => (!kind || r[0] === kind) && words.every(w => r[2].toLowerCase().includes(w)));
+  const none = hit.filter(r => !r[4]).length, show = showEmpty ? hit : hit.filter(r => r[4]);
+  const groups = new Map(); show.forEach(r => { const l = letter(r[2]); groups.has(l) ? groups.get(l).push(r) : groups.set(l, [r]); });
+  const list = document.createDocumentFragment(), parents = new Map(rows.filter(r => r[0] === 'c').map(r => [r[1], r[2]]));
+  LETTERS.forEach(l => {
+    const g = groups.get(l); if (!g) return;
+    const s = document.createElement('section'), h = document.createElement('h2'), u = document.createElement('ul');
+    s.id = 'l-' + l; h.textContent = l;
+    g.forEach(r => {
+      const li = document.createElement('li'), a = document.createElement('a'), n = document.createElement('span'), b = document.createElement('button');
+      a.href = BASE + r[3]; a.target = '_blank'; a.rel = 'noopener'; a.textContent = r[2]; li.append(a);
+      if (r[0] === 'c') { const c = document.createElement('span'); c.className = 'c'; c.textContent = 'Category'; if (parents.get(r[5])) c.title = 'In ' + parents.get(r[5]); li.append(c); }
+      n.className = 'n'; n.textContent = r[4].toLocaleString('en-US'); n.title = `${n.textContent} article${r[4] === 1 ? '' : 's'}`;
+      b.className = 'cp'; b.textContent = 'Copy'; b.setAttribute('aria-label', 'Copy link to ' + r[2]);
+      li.append(n, b); u.append(li);
+    });
+    s.append(h, u); list.append(s);
+  });
+  if (!show.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = none ? 'The only matches have no articles yet. Tick the box above to see them.' : 'No category or tag matches that.'; list.append(p); }
+  $('#list').replaceChildren(list);
+  document.querySelectorAll('#az button').forEach(b => b.disabled = !groups.has(b.dataset.l));
+  $('#count').textContent = `${show.length.toLocaleString('en-US')} link${show.length === 1 ? '' : 's'}`;
+  $('#emptyl').hidden = !none; $('#emptyt').textContent = `Show ${none} with no articles`;
+}
+const toRow = (k, x) => String(x.link).startsWith(BASE) ? [k, x.id, text(x.name), x.link.slice(BASE.length), x.count, x.parent || 0] : null;
+async function page(k, p, order) {
+  const r = await fetch(`${API}${NAMES[k]}?per_page=100&page=${p}&orderby=id&order=${order}&_fields=id,name,link,count,parent`);
+  if (!r.ok) throw new Error(r.status);
+  return { total: +r.headers.get('X-WP-TotalPages') || 1, rows: (await r.json()).map(x => toRow(k, x)).filter(Boolean) };
+}
+// On open: only ask the site for terms newer than the saved list (usually one small request each).
+async function addNew() {
+  let added = 0;
+  for (const k of ['c', 't']) {
+    const max = Math.max(0, ...rows.filter(r => r[0] === k).map(r => r[1]));
+    for (let p = 1, more = true; more && p <= 10; p++) {
+      const res = await page(k, p, 'desc'), fresh = res.rows.filter(r => r[1] > max);
+      rows.push(...fresh); added += fresh.length; more = fresh.length === res.rows.length && p < res.total;
+    }
+  }
+  if (added) { sort(); render(); }
+}
+async function full() {
+  if (busy) return; busy = true; const b = $('#refresh'); b.disabled = true;
+  try {
+    const jobs = [], out = []; let done = 0;
+    for (const k of ['c', 't']) { const f = await page(k, 1, 'asc'); out.push(...f.rows); for (let p = 2; p <= f.total; p++) jobs.push([k, p]); }
+    const n = jobs.length;
+    await Promise.all([1, 2, 3].map(async () => { while (jobs.length) { const [k, p] = jobs.shift(); out.push(...(await page(k, p, 'asc')).rows); b.textContent = `Updating… ${Math.round(++done / n * 100)}%`; } }));
+    rows = out; date = today(); sort(); try { localStorage.setItem(KEY, JSON.stringify({ date, rows })); } catch (e) {}
+    render(); b.textContent = 'Updated just now';
+  } catch (e) { b.textContent = 'Couldn’t reach the site. Try again'; }
+  b.disabled = false; busy = false;
+}
+const sort = () => rows.sort((a, b) => cmp(a[2], b[2]) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : b[4] - a[4]));
+
+$('#az').innerHTML = LETTERS.map(l => `<button data-l="${l}" disabled>${l}</button>`).join('');
+$('#az').addEventListener('click', e => { const b = e.target.closest('[data-l]'), s = b && document.getElementById('l-' + b.dataset.l); if (s) window.scrollTo(0, s.getBoundingClientRect().top + scrollY - $('.bar').offsetHeight); });
+$('#seg').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k; document.querySelectorAll('#seg button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render(); });
+let qt; $('#q').addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { render(); const top = $('.bar').offsetTop; if (scrollY > top) scrollTo(0, top); }, 120); });
+$('#empty').addEventListener('change', render);
+$('#refresh').addEventListener('click', full);
+$('#list').addEventListener('click', async e => {
+  const b = e.target.closest('.cp'); if (!b) return;
+  try { await navigator.clipboard.writeText(b.closest('li').querySelector('a').href); b.textContent = 'Copied'; b.classList.add('done'); }
+  catch (err) { b.textContent = 'Blocked'; }
+  setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('done'); }, 1400);
+});
+(async () => {
+  let mine = null; try { mine = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  try { const d = await (await fetch('terms.json', { cache: 'no-cache' })).json(); rows = d.rows; date = d.date; } catch (e) {}
+  if (mine && Array.isArray(mine.rows) && mine.date > date) { rows = mine.rows; date = mine.date; }
+  if (!rows.length) { $('#count').textContent = 'Couldn’t load the saved list.'; $('#emptyl').hidden = true; $('#refresh').hidden = false; return; }
+  sort(); render(); $('#refresh').hidden = false; $('#refresh').title = 'Last full update: ' + date;
+  addNew().catch(() => {});
+})();
+}
+</script>
+</body>
+</html>
