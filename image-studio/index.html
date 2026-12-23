@@ -23,6 +23,7 @@ h1,h2,h3{font-family:Archivo,system-ui,sans-serif;margin:0}
 header{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding:10px max(18px,env(safe-area-inset-right)) 10px max(18px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:#0B0B0D}
 .brand{display:flex;align-items:center;gap:12px;flex:none}
 .brand img{height:30px;width:auto}
+.brand a{display:flex;border-radius:4px}
 .brand h1{font-size:17px;font-weight:700;letter-spacing:-.01em}
 .brand h1 span{color:var(--dim);font-weight:600}
 .tools{display:flex;gap:4px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow-x:auto;scrollbar-width:none}
@@ -194,7 +195,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--mute);outline:none}
 <body>
 <div class="app">
   <header>
-    <div class="brand"><img src="assets/ah-logo-white.png" alt="Android Headlines"><h1>Image Studio <span>· everything stays on this device</span></h1></div>
+    <div class="brand"><a href="../" title="All AH tools" aria-label="All AH tools"><img src="assets/ah-logo-white.png" alt="Android Headlines"></a><h1>Image Studio <span>· everything stays on this device</span></h1></div>
     <nav class="tools" id="tools" aria-label="Tools"></nav>
     <div class="hdr-end">
       <button class="icon-btn" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
@@ -1009,6 +1010,16 @@ function renderAll() { renderTools(); renderPanel(); renderStrip(); renderEmpty(
 const slug = s => String(s).replace(/[\/\\:?%*|"'’<>#&,]/g, '').trim().split(/\s+/).filter(Boolean).join('-').replace(/^[.-]+|[.-]+$/g, '');
 function defaultBase() { const t = tool(), o = O(); if (t.id === 'deal') return slug(o.model || 'deal') + '-deal-social'; if (t.id === 'review') return slug(`${o.product || 'product'} review`) + '-scorecard'; if (t.id === 'specs') return slug(o.mode === 'vs' ? `${o.a} vs ${o.b}` : `${o.a} specs`) || 'specs'; return slug(t.defName) || 'image'; }
 function baseName() { return slug($('#fname').value.trim()) || defaultBase(); }
+/* logo goes to the main tools page; photos are not kept, so ask for a second click if any are loaded */
+{
+  const home = $('.brand a'); let armed = 0;
+  if (!/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)) { home.href = 'https://alexmaxham.github.io/ah-tools/'; home.target = '_blank'; home.rel = 'noopener'; }
+  home.addEventListener('click', e => {
+    if (home.target || e.metaKey || e.ctrlKey || e.shiftKey || !TOOLS.some(t => S.items[t.id].some(i => !i.sample))) return;
+    if (Date.now() - armed < 6000) return;
+    e.preventDefault(); armed = Date.now(); toast('Leaving clears the photos you added. Click the logo again to leave.');
+  });
+}
 function exportItems() { const its = items(), real = its.filter(i => !i.sample); return real.length ? real : its; }
 function jobs() {
   const t = tool(), o = O(), b = baseName(), ext = $('#fmt').value;
