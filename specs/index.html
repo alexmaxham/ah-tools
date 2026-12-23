@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="../image-studio/assets/ah-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Roboto+Condensed:wght@500&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/tool.css">
 <style>
 .list{display:grid;gap:6px;max-height:460px;overflow-y:auto;margin-top:10px}
@@ -20,17 +20,12 @@
 .title h2{font-size:24px;margin:0;display:block}
 .title select{width:auto;max-width:100%}
 .scroll{overflow-x:auto}
-.scroll table{width:100%;border-collapse:collapse}
-.scroll th,.scroll td{text-align:left;vertical-align:top;padding:11px 12px 11px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.scroll thead th{font:700 15px Archivo,sans-serif}
-.scroll tbody th{color:var(--dim);font-weight:400;width:120px}
-.scroll td.none{color:var(--mute)}
 .stat{display:flex;gap:8px;align-items:baseline;color:var(--dim);font-size:14px}
 .stat::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}
 .stat.err{color:#FF9A9D}.stat.err::before{background:var(--red)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .two .lbl{margin-top:12px!important}
-@media (max-width:560px){.two{grid-template-columns:1fr}.scroll tbody th{width:88px}}
+@media (max-width:560px){.two{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -63,7 +58,7 @@
 <script>
 {
 const KEY = 'ah-specs-v1';
-const FIELDS = [['display', 'Display'], ['processor', 'Processor'], ['ram', 'RAM'], ['storage', 'Storage'], ['main', 'Main camera'], ['tele', 'Telephoto camera'], ['tele2', 'Telephoto camera 2'], ['ultrawide', 'Ultrawide camera'], ['front', 'Front camera'], ['othercam', 'Other cameras'], ['battery', 'Battery'], ['charging', 'Charging'], ['software', 'Software'], ['dimensions', 'Dimensions'], ['weight', 'Weight'], ['colors', 'Colors'], ['price', 'Price']];
+const FIELDS = [['display', 'Display'], ['processor', 'Processor'], ['ram', 'RAM'], ['storage', 'Storage'], ['battery', 'Battery'], ['charging', 'Charging'], ['main', 'Main camera'], ['tele', 'Telephoto camera'], ['tele2', 'Telephoto camera 2'], ['ultrawide', 'Ultrawide camera'], ['front', 'Front camera'], ['othercam', 'Other cameras'], ['dimensions', 'Dimensions'], ['weight', 'Weight'], ['colors', 'Colors'], ['software', 'Software'], ['price', 'Price']];
 // what the Specs card in Image Studio takes: its cameras are one box
 const CARD = ['display', 'processor', 'ram', 'storage', 'cameras', 'battery', 'charging', 'colors', 'price'];
 const ALIAS = { display: /^(display|screen)/i, processor: /^(processor|chip|chipset|soc|cpu)/i, ram: /^(ram|memory)/i, storage: /^storage/i, main: /^(main|primary)/i, ultrawide: /^ultra-?\s?wide/i, tele: /^tele(photo)?( camera)?( 1)?$/i, tele2: /^tele.*2$/i, front: /^(front|selfie)/i, othercam: /^other cam/i, battery: /^battery/i, charging: /^charging/i, software: /^(software|os|android)/i, dimensions: /^(dimensions|size)/i, weight: /^weight/i, colors: /^colou?rs?/i, price: /^price/i };
@@ -134,18 +129,35 @@ function drawList() {
   $('#n').textContent = ps.length || '';
   $('#list').innerHTML = ranked().map(([t, g]) => [t, g.filter(p => show.includes(p))]).filter(g => g[1].length).map(([t, g]) => (t ? `<h3>${t}</h3>` : '') + g.map(p => `<button data-id="${esc(p.id)}" aria-pressed="${p.id === st.a}"><span>${esc(p.name)}</span>${p.id.startsWith('l:') ? '<small>This device</small>' : ''}</button>`).join('')).join('') || `<div class="empty">${ps.length ? 'No phone matches that.' : 'No phones saved yet.'}</div>`;
 }
-function rowsFor(a, b) { const keys = [...FIELDS.map(f => f[0]), ...Object.keys({ ...a.v, ...(b ? b.v : {}) }).filter(k => !FIELDS.some(f => f[0] === k))]; return keys.map(k => [label(k), a.v[k] || '', b ? b.v[k] || '' : null]).filter(r => r[1] || r[2]); }
-function tableHtml(a, b) { const cell = x => esc(x || 'Not listed').replace(/\n/g, '<br>'); return `<table><thead><tr><th>${b ? 'Spec' : 'Specs'}</th><th>${esc(a.name)}</th>${b ? `<th>${esc(b.name)}</th>` : ''}</tr></thead><tbody>${rowsFor(a, b).map(r => `<tr><td>${esc(r[0])}</td><td>${cell(r[1])}</td>${b ? `<td>${cell(r[2])}</td>` : ''}</tr>`).join('')}</tbody></table>`; }
-const tableText = (a, b) => [[b ? 'Spec' : 'Specs', a.name, ...(b ? [b.name] : [])], ...rowsFor(a, b).map(r => [r[0], r[1] || 'Not listed', ...(b ? [r[2] || 'Not listed'] : [])])].map(r => r.map(c => c.replace(/\s+/g, ' ')).join('\t')).join('\n');
+function rowsFor(a, b) { const keys = [...FIELDS.map(f => f[0]), ...Object.keys({ ...a.v, ...(b ? b.v : {}) }).filter(k => !FIELDS.some(f => f[0] === k))]; return keys.map(k => [label(k), a.v[k] || '', b ? b.v[k] || '' : null, k]).filter(r => r[1] || r[2]); }
+// AH Brand Kit, "Spec Table Images: the locked design": red header, dark stripes, red section labels, grey dash for a missing value.
+// Styles sit on each cell because WordPress and Google Docs drop style sheets.
+const SECTION = { display: 'Display', processor: 'Performance', ram: 'Performance', storage: 'Performance', battery: 'Battery', charging: 'Battery', main: 'Cameras', tele: 'Cameras', tele2: 'Cameras', ultrawide: 'Cameras', front: 'Cameras', othercam: 'Cameras', dimensions: 'Design', weight: 'Design', colors: 'Design', software: 'Software', price: 'Price' };
+const BRANDS = /^(Samsung|Google|Motorola|OnePlus|Nothing|Xiaomi|Redmi|POCO|Oppo|vivo|iQOO|Realme|Honor|Huawei|Sony|HMD|TCL|ZTE|nubia|Infinix|Tecno|itel|Lava|Fairphone|Sharp|Lenovo|Asus|Nokia|Apple)\s+(?=\S)/i;
+function nameParts(n) { const m = n.match(BRANDS), brand = m ? m[1] : /^iphone/i.test(n) ? 'Apple' : ''; let name = m ? n.slice(m[0].length) : n, year = ''; const y = name.match(/^(.+?)\s+\(?(20\d\d)\)?$/); if (y) { name = y[1]; year = y[2]; } return [brand.toUpperCase(), name, year]; }
+function tableHtml(a, b, tabs = true) {
+  const rows = rowsFor(a, b), phones = b ? [a, b] : [a], line = '1px solid #34343A', red = '#E6232A', w = b ? '37%' : '72%', pad = b ? 8 : 14, size = b ? 16 : 18, tab = b ? 'font-size:9.5px;font-weight:800;letter-spacing:.4px' : 'font-size:10.5px;font-weight:800;letter-spacing:1px';
+  const head = "font-family:Archivo,Arial,sans-serif;color:#FFFFFF;background-color:" + red + ";padding:12px " + pad + "px;border:0;border-bottom:3px solid " + red + ";vertical-align:middle;";
+  const th = (p, i) => { const [brand, name, year] = nameParts(p.name); return `<th scope="col" style="${head}text-align:center;width:${w};border-left:1px solid #F5F4F0;${i === phones.length - 1 ? 'border-radius:0 14px 0 0;' : ''}">${brand ? `<span style="font-size:10.5px;font-weight:700;letter-spacing:1px;line-height:1.4">${esc(brand)}</span><br>` : ''}<span style="font-size:${b ? 15 : 16}px;font-weight:800;line-height:1.25">${esc(name)}</span>${year ? `<br><span style="font-size:${b ? 15 : 16}px;font-weight:800;line-height:1.25">${year}</span>` : ''}</th>`; };
+  let last = '';
+  const body = rows.map((r, i) => {
+    const sec = SECTION[r[3]] || 'More', first = sec !== last, end = i === rows.length - 1; last = sec;
+    const base = `background-color:${i % 2 ? '#222226' : '#1A1A1D'};border:0;border-top:${first && i ? '1px solid ' + red : i ? line : '0'};padding:11px ${pad}px;vertical-align:middle;`;
+    const cells = r.slice(1, 1 + phones.length).map((x, c) => `<td style="${base}border-left:${line};text-align:center;font-family:'Roboto Condensed',Roboto,Arial,sans-serif;font-size:${size}px;font-weight:500;line-height:1.3;color:${x ? '#F2F1EC' : '#8C8C8F'};${end && c === phones.length - 1 ? 'border-radius:0 0 14px 0;' : ''}">${x ? esc(x).replace(/\n/g, '<br>') : '—'}</td>`).join('');
+    return `<tr><th scope="row" style="${base}text-align:left;font-family:Archivo,Arial,sans-serif;font-size:${b ? 12 : 13}px;font-weight:700;line-height:1.35;color:#CBCBD0;${end ? 'border-radius:0 0 0 14px;' : ''}">${tabs && first ? `<span style="${tab};color:#FF5C62;line-height:1.8">${sec.toUpperCase()}</span><br>` : ''}${esc(r[0])}</th>${cells}</tr>`;
+  }).join('');
+  return `<div style="overflow-x:auto"><table style="width:100%;border-collapse:separate;border-spacing:0;border:${line};border-radius:14px;background-color:#1A1A1D"><thead><tr><th scope="col" style="${head}text-align:left;font-size:14px;font-weight:800;letter-spacing:1px;border-radius:14px 0 0 0;">SPEC</th>${phones.map(th).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+const tableText = (a, b) => [['Spec', a.name, ...(b ? [b.name] : [])], ...rowsFor(a, b).map(r => [r[0], r[1] || '—', ...(b ? [r[2] || '—'] : [])])].map(r => r.map(c => c.replace(/\s+/g, ' ')).join('\t')).join('\n');
 function cardUrl(a, b) { const q = new URLSearchParams({ mode: b ? 'vs' : 'single', a: a.name, b: b ? b.name : '' }); const val = (p, k) => k === 'cameras' ? joinCams(p.v) : p.v[k] || ''; CARD.forEach(k => { q.set(k + '.a', val(a, k)); if (b) q.set(k + '.b', val(b, k)); }); return '../image-studio/#specs?' + q; }
 function drawOut() {
   const a = byId(st.a), out = $('#out');
   if (!a) { out.innerHTML = `<div class="blank"><h2>${all().length ? 'Pick a phone' : 'Save a phone’s specs once'}</h2>${all().length ? 'You’ll get a table for your article and a Specs card for Image Studio.' : 'Then use them for spec tables, comparisons and Specs cards. Connect the team sheet or add your first phone.'}</div>`; return; }
-  let b = byId(st.b); if (b === a) b = null; const rows = rowsFor(a, b), local = a.id.startsWith('l:');
+  let b = byId(st.b); if (b === a) b = null; const local = a.id.startsWith('l:');
   out.innerHTML = `<section class="card"><div class="title"><h2>${esc(a.name)}${b ? ' vs ' + esc(b.name) : ''}</h2>${all().length > 1 ? `<select id="cmp" aria-label="Compare with"><option value="">Compare with…</option>${ranked().map(([t, g]) => { const o = g.filter(p => p !== a).map(p => `<option value="${esc(p.id)}"${p === b ? ' selected' : ''}>${esc(p.name)}</option>`).join(''); return t && o ? `<optgroup label="${t}">${o}</optgroup>` : o; }).join('')}</select>` : ''}</div>
-    <div class="scroll"><table>${b ? `<thead><tr><th></th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr></thead>` : ''}<tbody>${rows.map(r => `<tr><th scope="row">${esc(r[0])}</th>${r.slice(1).filter(x => x !== null).map(x => `<td${x ? '' : ' class="none"'}>${esc(x || 'Not listed').replace(/\n/g, '<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="scroll">${tableHtml(a, b)}</div>
     <div class="row-btns"><button class="primary" data-do="table">Copy table</button><a class="secondary" href="${esc(cardUrl(a, b))}">Make a Specs card</a><button class="secondary" data-do="html">Copy as HTML</button></div>
-    <div class="hint">Copy table pastes as a real table in WordPress and Google Docs.${a.src ? ` <a href="${esc(a.src)}" target="_blank" rel="noopener noreferrer" style="color:inherit">Source for ${esc(a.name)}</a>` : ''}</div>
+    <div class="hint">For the AH design in an article, paste Copy as HTML into a Custom HTML block. Copy table pastes a normal table, and WordPress may drop its colors.${a.src ? ` <a href="${esc(a.src)}" target="_blank" rel="noopener noreferrer" style="color:inherit">Source for ${esc(a.name)}</a>` : ''}</div>
     ${local ? `<div class="row-btns" style="border-top:1px solid var(--line);padding-top:14px"><button class="copy" data-do="row">Copy row for the sheet</button><button class="copy" data-do="edit">Edit</button><button class="copy" data-do="del">Delete</button></div><div class="hint">${esc(a.name)} is saved on this device only. To share it, copy the row, then paste it into the first empty row of the team sheet.</div>` : ''}</section>`;
 }
 function draw(out = true) { drawList(); drawSheet(); if (out) drawOut(); }
@@ -171,7 +183,7 @@ $('#out').addEventListener('submit', e => {
 $('#out').addEventListener('change', e => { if (e.target.id === 'cmp') { st.b = e.target.value; save(); drawOut(); } });
 $('#out').addEventListener('click', e => {
   const b = e.target.closest('[data-do]'); if (!b) return; const a = byId(st.a), d = b.dataset.do; let o = byId(st.b); if (o === a) o = null;
-  if (d === 'table') copy(b, tableText(a, o), tableHtml(a, o));
+  if (d === 'table') copy(b, tableText(a, o), tableHtml(a, o, false));
   if (d === 'html') copy(b, tableHtml(a, o));
   if (d === 'row') copy(b, sheetRow(a));
   if (d === 'edit') form(a);
