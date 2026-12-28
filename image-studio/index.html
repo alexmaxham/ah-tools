@@ -378,11 +378,14 @@ const asItem = (src, name, extra) => Object.assign({ id: Math.random().toString(
 
 /* ---------- presets and options ---------- */
 const PRESETS = [
-  ['featured', 'Featured', 1920, 1080, 'Articles'], ['wide', 'Wide', 1600, 900, 'X, link posts'],
+  ['wide', 'Landscape', 1600, 900, 'Default'], ['yt', 'Small landscape', 1280, 720, 'Articles, YouTube'], ['featured', 'Large landscape', 1920, 1080, 'Full HD'],
   ['portrait', 'Portrait', 1080, 1350, 'Instagram, Threads'], ['tall', 'Tall', 1080, 1920, 'Stories, Reels'],
-  ['square', 'Square', 1080, 1080, 'Feeds'], ['yt', 'YouTube', 1280, 720, 'Thumbnail'],
+  ['square', 'Square', 1080, 1080, 'Feeds'],
   ['link', 'Link card', 1200, 628, 'Facebook links'], ['custom', 'Custom', 0, 0, 'Any size']
 ];
+const pick = (...ids) => PRESETS.filter(p => ids.includes(p[0]));
+const DEAL_SIZES = [...pick('wide', 'yt', 'featured'), ['deal', 'Extra large', 3200, 1800, 'Full detail']];
+const customSize = (o, k) => o[k] === 'custom' ? `<div class="pair row"><div><div class="lbl">Width</div><input type="number" data-k="cw" value="${o.cw}" min="64" max="8000"></div><div><div class="lbl">Height</div><input type="number" data-k="ch" value="${o.ch}" min="64" max="8000"></div></div>` : '';
 const presetSize = (id, o) => { const p = PRESETS.find(p => p[0] === id) || PRESETS[0]; return id === 'custom' ? [clamp(+o.cw || 1600, 64, 8000), clamp(+o.ch || 900, 64, 8000)] : [p[2], p[3]]; };
 const BGS = { ink: INK, paper: PAPER, white: '#FFFFFF', red: RED };
 const ICON = {
@@ -418,18 +421,18 @@ function vOf(it, o, toolId) {
 const TOOLS = [
 {
   id: 'featured', name: 'Featured', title: 'Featured image',
-  blurb: 'Crops to 1920 × 1080 and adds the AH logo, the Editors’ Choice badge or the leak watermark. Drag the picture to choose what stays in frame.',
+  blurb: 'Crops to the size you pick, 1600 × 900 by default, and adds the AH logo, the Editors’ Choice badge or the leak watermark. Drag the picture to choose what stays in frame.',
   batch: true, pan: true, fmt: 'jpg', defName: 'Galaxy-S26-Ultra',
-  empty: ['Drop photos for featured images', 'Add one or many. Each comes out 1920 × 1080 with the AH mark.'],
-  def: { badge: 'ah', ...TEXT_DEF },
-  size: () => [1920, 1080],
-  panel: o => sec('Badge', seg('badge', [['ah', 'AH logo'], ['ec', 'Editors’ Choice'], ['leak', 'Leak'], ['none', 'None']]) + `<div class="hint">${o.badge === 'ec' ? 'Top right, 200 px wide.' : o.badge === 'ah' ? 'Bottom right, 160 px wide, 40 px from the corner.' : o.badge === 'leak' ? 'AH logo in the center, 20% of the width at 25% opacity.' : 'No mark.'}</div>`) + textSec(o) + cropSec(),
+  empty: ['Drop photos for featured images', 'Add one or many. Each comes out 1600 × 900 with the AH mark, unless you pick another size.'],
+  def: { canvas: 'wide', cw: 1600, ch: 900, badge: 'ah', ...TEXT_DEF },
+  size: o => presetSize(o.canvas, o),
+  panel: o => sec('Size', sizeCards('canvas', PRESETS) + customSize(o, 'canvas')) + sec('Badge', seg('badge', [['ah', 'AH logo'], ['ec', 'Editors’ Choice'], ['leak', 'Leak'], ['none', 'None']]) + `<div class="hint">${o.badge === 'ec' ? 'Top right, sized to match the image.' : o.badge === 'ah' ? 'Bottom right, sized to match the image.' : o.badge === 'leak' ? 'AH logo in the center, 20% of the width at 25% opacity.' : 'No mark.'}</div>`) + textSec(o) + cropSec(),
   draw(c, W, H, o, items, it) {
     c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); cover(c, it, 0, 0, W, H, vOf(it, o, 'featured'));
     overlay(c, W, H, o);
-    if (o.badge === 'ah') mark(c, W, H, 'icon', 8, 160 / 19.2, 100, 40);
+    if (o.badge === 'ah') mark(c, W, H, 'icon', 8, 160 / 19.2, 100, W * 40 / 1920);
     if (o.badge === 'leak') leakMark(c, W, H);
-    if (o.badge === 'ec') mark(c, W, H, 'ec', 2, 200 / 19.2, 100, 40);
+    if (o.badge === 'ec') mark(c, W, H, 'ec', 2, 200 / 19.2, 100, W * 40 / 1920);
   },
   regions: (W, H, o, items, it) => [{ x: 0, y: 0, w: W, h: H, it, v: vOf(it, o, 'featured') }],
   samples: () => [asItem(samplePhoto(205), 'Sample photo'), asItem(samplePhoto(20, 1), 'Sample photo 2')]
@@ -439,9 +442,9 @@ const TOOLS = [
   blurb: 'Social sizes in one tap, with the AH watermark where you want it. Turn on Several sizes to get every size from each photo in one ZIP.',
   batch: true, pan: true, fmt: 'jpg', defName: 'ah-social',
   empty: ['Drop photos to resize', 'Pick a size, set the watermark, then save one or all of them.'],
-  def: { preset: 'wide', cw: 1600, ch: 900, multi: false, sizes: ['featured', 'wide', 'portrait', 'tall', 'square'], fit: 'fill', pad: 'blur', wm: true, leak: false, wmKind: 'icon', pos: 8, wmSize: 8, wmOp: 100, ...TEXT_DEF },
+  def: { preset: 'wide', cw: 1600, ch: 900, multi: false, sizes: ['wide', 'yt', 'portrait', 'tall', 'square'], fit: 'fill', pad: 'blur', wm: true, leak: false, wmKind: 'icon', pos: 8, wmSize: 8, wmOp: 100, ...TEXT_DEF },
   size: o => presetSize(o.preset, o),
-  panel: o => sec('Size', sizeCards('preset', PRESETS) + (o.preset === 'custom' ? `<div class="pair row"><div><div class="lbl">Width</div><input type="number" data-k="cw" value="${o.cw}" min="64" max="8000"></div><div><div class="lbl">Height</div><input type="number" data-k="ch" value="${o.ch}" min="64" max="8000"></div></div>` : '')
+  panel: o => sec('Size', sizeCards('preset', PRESETS) + customSize(o, 'preset')
       + `<div class="row">${tog('multi', 'Save several sizes at once')}</div>`
       + (o.multi ? `<div class="chips" role="group" aria-label="Sizes to save">${PRESETS.filter(p => p[0] !== 'custom').map(p => `<button data-multi="${p[0]}" aria-pressed="${o.sizes.includes(p[0])}">${o.sizes.includes(p[0]) ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>' : ''}${p[1]}</button>`).join('')}</div><div class="hint">Each size keeps its own crop: pick a size card above to check and adjust it.</div>` : ''))
     + sec('Fit', seg('fit', [['fill', 'Fill and crop'], ['fit', 'Show whole photo']]) + (o.fit === 'fit' ? `<div class="row"><div class="lbl">Background</div>${seg('pad', [['blur', 'Blurred'], ['ink', 'Ink'], ['white', 'White']])}</div>` : ''))
@@ -469,7 +472,7 @@ const TOOLS = [
     + sec('Layout', seg('layout', [['row', 'Side by side'], ['stagger', 'Staggered'], ['fan', 'Fanned']]) + range('scale', 'Phone size', 40, 95, 1, '%') + range('gap', 'Space between', 0, 14, 1, '%') + `<div class="row">${tog('shadow', 'Drop shadow')}</div>`)
     + sec('Background', swatches('bg', [['glow', 'radial-gradient(circle at 50% 40%,#5a1a1d,#1C1C1E 70%)', 'Ink glow'], ['ink', INK], ['paper', PAPER], ['white', '#fff'], ['red', RED], ['blur', 'linear-gradient(135deg,#6b7bd6,#d67bb0)', 'Blurred screenshot']], 'bgc')
       + `<div class="row"><div class="lbl">Headline <span>optional</span></div><input type="text" data-k="caption" value="${esc(o.caption)}" placeholder="e.g. What's new in One UI 9"></div>`)
-    + sec('Canvas', sizeCards('canvas', PRESETS) + (o.canvas === 'custom' ? `<div class="pair row"><div><div class="lbl">Width</div><input type="number" data-k="cw" value="${o.cw}"></div><div><div class="lbl">Height</div><input type="number" data-k="ch" value="${o.ch}"></div></div>` : '') + `<div class="row">${tog('wm', 'AH logo, bottom right')}</div>`),
+    + sec('Canvas', sizeCards('canvas', PRESETS) + customSize(o, 'canvas') + `<div class="row">${tog('wm', 'AH logo, bottom right')}</div>`),
   draw(c, W, H, o, items) {
     const dark = drawBg(c, W, H, o, items[0]);
     let top = 0;
@@ -507,10 +510,10 @@ const TOOLS = [
   blurb: 'Camera shoot-outs: two to four photos with labels. Drag a photo to line it up; Match crop moves them together.',
   batch: false, pan: true, fmt: 'jpg', defName: 'camera-comparison', max: 4,
   empty: ['Drop the photos to compare', 'Two to four shots of the same scene. Label each one with the phone that took it.'],
-  def: { layout: 'side', canvas: 'featured', cw: 1920, ch: 1080, sync: true, labels: true, lstyle: 'pill', lpos: 'bottom', lsize: 4, divider: 8, divc: '#FFFFFF', split: 50, wm: true, z: 1, px: .5, py: .5 },
+  def: { layout: 'side', canvas: 'wide', cw: 1600, ch: 900, sync: true, labels: true, lstyle: 'pill', lpos: 'bottom', lsize: 4, divider: 8, divc: '#FFFFFF', split: 50, wm: true, z: 1, px: .5, py: .5 },
   size: (o, items) => {
     if (o.canvas !== 'auto') return presetSize(o.canvas, o);
-    const it = items[0]; if (!it) return [1920, 1080];
+    const it = items[0]; if (!it) return [1600, 900];
     const n = o.layout === 'split' ? 1 : items.length, ar = it.w / it.h;
     let W, H;
     if (o.layout === 'stack') { W = 1600; H = W / ar * n; } else if (o.layout === 'grid') { W = 2400; H = W / ar; } else { H = 1200; W = H * ar * n; }
@@ -521,7 +524,7 @@ const TOOLS = [
       + `<div class="row">${tog('sync', 'Match crop on every photo')}</div>`)
     + sec('Labels', tog('labels', 'Show labels') + (o.labels ? `<div class="row">${seg('lstyle', [['pill', 'Pill'], ['bar', 'Bar'], ['text', 'Text only']])}</div><div class="row">${seg('lpos', [['top', 'Top'], ['bottom', 'Bottom']])}</div>` + range('lsize', 'Label size', 2, 8, .5, '') + '<div class="hint">Type each label under its photo in the strip below the preview.</div>' : ''))
     + sec('Divider', range('divider', 'Width', 0, 30, 1, 'px') + `<div class="row">${swatches('divc', [['#FFFFFF', '#fff', 'White'], [INK, INK, 'Ink'], [RED, RED, 'AH red']])}</div>`)
-    + sec('Canvas', sizeCards('canvas', [['auto', 'Match photos', 0, 0, 'Full detail'], ...PRESETS.filter(p => ['featured', 'wide', 'square', 'portrait', 'custom'].includes(p[0]))]) + (o.canvas === 'custom' ? `<div class="pair row"><div><div class="lbl">Width</div><input type="number" data-k="cw" value="${o.cw}"></div><div><div class="lbl">Height</div><input type="number" data-k="ch" value="${o.ch}"></div></div>` : '') + `<div class="row">${tog('wm', 'AH logo')}</div>`)
+    + sec('Canvas', sizeCards('canvas', [['auto', 'Match photos', 0, 0, 'Full detail'], ...pick('wide', 'yt', 'featured', 'square', 'portrait', 'custom')]) + customSize(o, 'canvas') + `<div class="row">${tog('wm', 'AH logo')}</div>`)
     + cropSec(),
   cells(W, H, o, items) {
     const d = o.divider * Math.max(W, H) / 1920, n = items.length;
@@ -571,11 +574,11 @@ const TOOLS = [
   blurb: 'A branded spec sheet for reviews and versus posts. Fill in the specs you want; empty ones are left off. Tap A or B to mark the better value in red.',
   batch: false, pan: false, fmt: 'png', defName: '', max: 2, noImg: true,
   empty: ['', ''],
-  def: { mode: 'vs', a: 'Galaxy S26 Ultra', b: 'Pixel 11 Pro', title: '', specs: SAMPLE_SPECS, canvas: 'featured', theme: 'ink', cut: true },
+  def: { mode: 'vs', a: 'Galaxy S26 Ultra', b: 'Pixel 11 Pro', title: '', specs: SAMPLE_SPECS, canvas: 'wide', theme: 'ink', cut: true },
   size: o => presetSize(o.canvas, o),
   panel: o => sec('Phones', seg('mode', [['vs', 'Versus'], ['single', 'One phone']]) + `<div class="${o.mode === 'vs' ? 'pair ' : ''}row"><div><div class="lbl">${o.mode === 'vs' ? 'Phone A' : 'Phone'}</div><input type="text" data-k="a" value="${esc(o.a)}"></div>${o.mode === 'vs' ? `<div><div class="lbl">Phone B</div><input type="text" data-k="b" value="${esc(o.b)}"></div>` : ''}</div><div class="row"><div class="lbl">Title <span>optional</span></div><input type="text" data-k="title" value="${esc(o.title)}" placeholder="${esc(o.mode === 'vs' ? o.a + ' vs ' + o.b : o.a + ' specs')}"></div><div class="hint">Add a product photo for each phone in the strip below (optional, ${o.mode === 'vs' ? 'A then B' : 'one'}).</div>`)
     + sec('Specs <small>Leave a spec empty to hide it</small>', SPEC_FIELDS.map(([k, l]) => { const v = specOf(o, k); return `<div class="spec"><div class="spec-h"><label for="sp-${k}-a">${l}${k === 'cover' ? ' <small style="font-weight:400;opacity:.65">foldables only</small>' : ''}</label>${o.mode === 'vs' ? `<div class="win" role="group" aria-label="Better ${l}"><span>Better</span><button data-win="${k}" data-v="a" aria-pressed="${v.win === 'a'}">A</button><button data-win="${k}" data-v="b" aria-pressed="${v.win === 'b'}">B</button></div>` : ''}</div><div class="${o.mode === 'vs' ? 'pair' : ''}"><input type="text" id="sp-${k}-a" data-spec="${k}" data-side="a" value="${esc(v.a)}" placeholder="${o.mode === 'vs' ? esc(o.a || 'Phone A') : ''}" aria-label="${l}${o.mode === 'vs' ? ', ' + esc(o.a || 'phone A') : ''}">${o.mode === 'vs' ? `<input type="text" id="sp-${k}-b" data-spec="${k}" data-side="b" value="${esc(v.b)}" placeholder="${esc(o.b || 'Phone B')}" aria-label="${l}, ${esc(o.b || 'phone B')}">` : ''}</div></div>`; }).join('') + '<div class="hint">The specs filled in now are samples to show the layout. Replace them with the real ones.</div>')
-    + sec('Look', seg('theme', [['ink', 'Ink'], ['paper', 'Paper']]) + `<div class="row">${tog('cut', 'Remove white behind product photos')}</div><div class="row">${sizeCards('canvas', PRESETS.filter(p => ['featured', 'wide', 'portrait', 'square'].includes(p[0])))}</div>`),
+    + sec('Look', seg('theme', [['ink', 'Ink'], ['paper', 'Paper']]) + `<div class="row">${tog('cut', 'Remove white behind product photos')}</div><div class="row">${sizeCards('canvas', pick('wide', 'yt', 'featured', 'portrait', 'square'))}</div>`),
   draw(c, W, H, o, items) { drawSpecs(c, W, H, o, items); },
   regions: () => [],
   samples: () => [asItem(sampleProduct('#3a4a6b', '#7d93bd', '#5468ff', '#ff7ab6'), 'Sample phone A'), asItem(sampleProduct('#5d5a52', '#c9c4b8', '#2fbf8f', '#1d5fd6'), 'Sample phone B')]
@@ -585,32 +588,33 @@ const TOOLS = [
   blurb: 'The verdict graphic for reviews: score, pros and cons, and the Editors\u2019 Choice badge when it earns one.',
   batch: false, pan: false, fmt: 'png', defName: '', max: 1, noImg: true,
   empty: ['', ''],
-  def: { product: 'Galaxy S26 Ultra', title: '', score: 9, ec: true, verdict: 'The most complete Android phone you can buy, as long as the price doesn\u2019t scare you off.', pros: 'Excellent 200MP main camera\nBright, smooth 6.9-inch display\nSeven years of updates\nBuilt-in S Pen', cons: 'Very expensive\n45W charging is slow for the price\nHeavy and tall', canvas: 'featured', theme: 'ink', cut: true },
+  def: { product: 'Galaxy S26 Ultra', title: '', score: 9, ec: true, verdict: 'The most complete Android phone you can buy, as long as the price doesn\u2019t scare you off.', pros: 'Excellent 200MP main camera\nBright, smooth 6.9-inch display\nSeven years of updates\nBuilt-in S Pen', cons: 'Very expensive\n45W charging is slow for the price\nHeavy and tall', canvas: 'wide', theme: 'ink', cut: true },
   size: o => presetSize(o.canvas, o),
   panel: o => sec('Product', `<div class="lbl">Product</div><input type="text" data-k="product" value="${esc(o.product)}"><div class="row"><div class="lbl">Title <span>optional</span></div><input type="text" data-k="title" value="${esc(o.title)}" placeholder="${esc((o.product || 'Product') + ' review')}"></div><div class="hint">Add a product photo in the strip below (optional).</div>`)
     + sec('Score', range('score', 'Score', 0, 10, .5, '/10') + `<div class="row">${tog('ec', 'Editors\u2019 Choice badge')}</div>`)
     + sec('Verdict', `<textarea data-k="verdict" aria-label="Verdict" style="min-height:96px;font:15px/1.45 Roboto,sans-serif">${esc(o.verdict)}</textarea>`)
     + sec('Pros <small>one per line</small>', `<textarea data-k="pros" aria-label="Pros" style="min-height:130px;font:15px/1.45 Roboto,sans-serif">${esc(o.pros)}</textarea>`)
     + sec('Cons <small>one per line</small>', `<textarea data-k="cons" aria-label="Cons" style="min-height:110px;font:15px/1.45 Roboto,sans-serif">${esc(o.cons)}</textarea><div class="hint">The score, verdict, pros and cons filled in now are samples. Replace them with the real review.</div>`)
-    + sec('Look', seg('theme', [['ink', 'Ink'], ['paper', 'Paper']]) + `<div class="row">${tog('cut', 'Remove white behind the product photo')}</div><div class="row">${sizeCards('canvas', PRESETS.filter(p => ['featured', 'wide', 'portrait', 'square'].includes(p[0])))}</div>`),
+    + sec('Look', seg('theme', [['ink', 'Ink'], ['paper', 'Paper']]) + `<div class="row">${tog('cut', 'Remove white behind the product photo')}</div><div class="row">${sizeCards('canvas', pick('wide', 'yt', 'featured', 'portrait', 'square'))}</div>`),
   draw(c, W, H, o, items) { drawReview(c, W, H, o, items); },
   regions: () => [],
   samples: () => [asItem(sampleProduct('#3a4a6b', '#7d93bd', '#5468ff', '#ff7ab6'), 'Sample phone')]
 },
 {
   id: 'deal', name: 'Deal', title: 'Deal image',
-  blurb: 'The AH social deal graphic: product on paper, ink panel, red price block. 3200 × 1800.',
+  blurb: 'The AH social deal graphic: product on paper, ink panel, red price block.',
   batch: false, pan: false, fmt: 'png', defName: '', max: 1,
   empty: ['Drop a product press image', 'A product shot on white works best: the white background is removed for you.'],
-  def: { brand: 'SAMSUNG', model: 'Galaxy A57', price: '349.99', was: '449.99', cur: '$', cut: true, pscale: 100, py2: 0 },
-  size: () => [3200, 1800],
+  def: { canvas: 'wide', brand: 'SAMSUNG', model: 'Galaxy A57', price: '349.99', was: '449.99', cur: '$', cut: true, pscale: 100, py2: 0 },
+  size: o => { const p = DEAL_SIZES.find(p => p[0] === o.canvas) || DEAL_SIZES[0]; return [p[2], p[3]]; },
   panel: o => {
     const p = +o.price, w = +o.was, save = w - p;
     return sec('Product', `<div class="lbl">Brand</div><input type="text" data-k="brand" value="${esc(o.brand)}"><div class="row"><div class="lbl">Model</div><input type="text" data-k="model" value="${esc(o.model)}"></div>`)
       + sec('Price', `<div class="pair"><div><div class="lbl">Deal price</div><input type="text" inputmode="decimal" data-k="price" value="${esc(o.price)}"></div><div><div class="lbl">Was</div><input type="text" inputmode="decimal" data-k="was" value="${esc(o.was)}"></div></div><div class="row">${seg('cur', [['$', '$'], ['£', '£'], ['€', '€']])}</div><div class="hint" id="savehint">${save > 0 ? `Saves ${money(save, o.cur)}, ${Math.round(save / w * 100)}% off.` : 'The deal price should be lower than the original.'}</div>`)
-      + sec('Product image', tog('cut', 'Remove white background') + range('pscale', 'Product size', 50, 130, 1, '%') + range('py2', 'Move up or down', -20, 20, 1, ''));
+      + sec('Product image', tog('cut', 'Remove white background') + range('pscale', 'Product size', 50, 130, 1, '%') + range('py2', 'Move up or down', -20, 20, 1, ''))
+      + sec('Size', sizeCards('canvas', DEAL_SIZES));
   },
-  draw(c, W, H, o, items) { drawDeal(c, o, items[0]); },
+  draw(c, W, H, o, items) { c.save(); c.scale(W / 3200, H / 1800); drawDeal(c, o, items[0]); c.restore(); },
   regions: () => [],
   samples: () => [asItem(sampleProduct('#3a4a6b', '#7d93bd', '#5468ff', '#ff7ab6'), 'Sample product')]
 }
@@ -684,15 +688,15 @@ function cutout(it) {
   cutCache.set(it, out); return out;
 }
 function drawDeal(c, o, it) {
-  const W = 3200, H = 1800;
+  const W = 3200, H = 1800, k = c.getTransform().a;   // drawn at 3200 × 1800 and scaled; shadow blur ignores the scale, so it needs k
   c.fillStyle = PAPER; c.fillRect(0, 0, W, H);
   if (it) {
     const src = o.cut ? cutout(it) : it.img, sw = src.width, sh = src.height;
     let ph = 1500 * o.pscale / 100, pw = ph * sw / sh; const maxW = 1380 * o.pscale / 100; if (pw > maxW) { pw = maxW; ph = pw * sh / sw; }
     const cx = 780, by = 900 + ph / 2 + o.py2 * 12, x = cx - pw / 2, y = by - ph;
     if (o.cut) {
-      c.save(); c.fillStyle = 'rgba(0,0,0,.10)'; c.shadowColor = 'rgba(0,0,0,.18)'; c.shadowBlur = 90; c.beginPath(); c.ellipse(cx, by + 6, pw * .48, 34, 0, 0, 7); c.fill(); c.restore();
-      c.save(); c.fillStyle = 'rgba(0,0,0,.28)'; c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 26; c.beginPath(); c.ellipse(cx, by - 2, pw * .38, 10, 0, 0, 7); c.fill(); c.restore();
+      c.save(); c.fillStyle = 'rgba(0,0,0,.10)'; c.shadowColor = 'rgba(0,0,0,.18)'; c.shadowBlur = 90 * k; c.beginPath(); c.ellipse(cx, by + 6, pw * .48, 34, 0, 0, 7); c.fill(); c.restore();
+      c.save(); c.fillStyle = 'rgba(0,0,0,.28)'; c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 26 * k; c.beginPath(); c.ellipse(cx, by - 2, pw * .38, 10, 0, 0, 7); c.fill(); c.restore();
     }
     c.drawImage(src, x, y, pw, ph);
   }
@@ -978,9 +982,11 @@ const KEY = 'ah-image-studio-v1';
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
 const S = { tool: TOOLS.some(t => t.id === saved.tool) ? saved.tool : 'featured', opt: {}, items: {}, sel: {}, names: saved.names || {}, fmts: saved.fmts || {}, targets: saved.targets || {}, presets: saved.presets || {}, drive: saved.drive || null };
 for (const t of TOOLS) { S.opt[t.id] = Object.assign(JSON.parse(JSON.stringify(t.def)), (saved.opt || {})[t.id]); S.items[t.id] = []; S.sel[t.id] = 0; }
+// 1600 × 900 became the default on 2026-12-28: move tools still on the old 1920 × 1080 default once
+if (!(saved.v >= 2)) for (const id of ['compare', 'specs', 'review']) if (S.opt[id].canvas === 'featured') S.opt[id].canvas = 'wide';
 const tool = () => T(S.tool), O = () => S.opt[S.tool], items = () => S.items[S.tool], cur = () => items()[S.sel[S.tool]];
 function view() { const t = tool(); if (!t.pan || !items().length) return null; return vOf(cur(), O(), t.id); }
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ tool: S.tool, opt: S.opt, names: S.names, fmts: S.fmts, targets: S.targets, presets: S.presets, drive: S.drive })); } catch (e) {} };
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ v: 2, tool: S.tool, opt: S.opt, names: S.names, fmts: S.fmts, targets: S.targets, presets: S.presets, drive: S.drive })); } catch (e) {} };
 
 const hist = {}, fut = {};
 const snap = () => JSON.stringify({ o: O(), v: items().map(i => [i.z, i.px, i.py, i.label, i.crops || null]) });
@@ -1067,13 +1073,14 @@ function baseName() { return slug($('#fname').value.trim()) || defaultBase(); }
   });
 }
 function exportItems() { const its = items(), real = its.filter(i => !i.sample); return real.length ? real : its; }
+const sizeName = id => slug(PRESETS.find(p => p[0] === id)[1]).toLowerCase();
 function jobs() {
   const t = tool(), o = O(), b = baseName(), ext = $('#fmt').value;
   if (!hasContent()) return [];
   let list = [];
   if (t.batch) {
     const its = exportItems(), sizes = t.id === 'resize' && o.multi && o.sizes.length ? PRESETS.map(p => p[0]).filter(id => o.sizes.includes(id)) : [null];
-    its.forEach((it, i) => sizes.forEach(sz => list.push({ it, o: sz ? { ...o, preset: sz } : o, name: b + (sz ? '-' + sz : '') + (its.length > 1 ? '-' + (i + 1) : '') })));
+    its.forEach((it, i) => sizes.forEach(sz => list.push({ it, o: sz ? { ...o, preset: sz } : o, name: b + (sz ? '-' + sizeName(sz) : '') + (its.length > 1 ? '-' + (i + 1) : '') })));
   } else list = [{ it: cur(), o, name: b }];
   list.forEach(j => j.name += '.' + ext); return list;
 }
