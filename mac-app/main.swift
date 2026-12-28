@@ -10,6 +10,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     var window: NSWindow!
     var web: WKWebView!
     var triedCache = false
+    var pageVersion: String?      // ETag of the page on screen
+    var offeredVersion: String?   // last new version the user was asked about
+    var lastCheck = Date()
     var destinations: [ObjectIdentifier: URL] = [:]
 
     func applicationDidFinishLaunching(_ note: Notification) {
@@ -46,11 +49,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     func load(cacheOnly: Bool = false) {
         var req = URLRequest(url: startURL)
-        req.cachePolicy = cacheOnly ? .returnCacheDataDontLoad : .useProtocolCachePolicy
+        req.cachePolicy = cacheOnly ? .returnCacheDataDontLoad : .reloadRevalidatingCacheData   // always open the current version
         web.load(req)
     }
 
     @objc func reloadPage(_ sender: Any?) { triedCache = false; web.reloadFromOrigin() }
+
+    // MARK: updates. The app can stay open for days, so look for a newer page when it comes to the front.
+    func applicationDidBecomeActive(_ note: Notification) {
+        if Date().timeIntervalSince(lastCheck) > 300 { checkForUpdate() }
+    }
+    func version(of response: URLResponse?) -> String? {
+        guard let h = response as? HTTPURLResponse, h.statusCode == 200 else { return nil }
+        return (h.value(forHTTPHeaderField: "ETag") ?? h.value(forHTTPHeaderField: "Last-Modified"))?.replacingOccurrences(of: "W/", with: "")
+    }
+    func checkForUpdate() {
+        lastCheck = Date()
+        var req = URLRequest(url: startURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        req.httpMethod = "HEAD"
+        URLSession.shared.dataTask(with: req) { _, response, _ in
+            DispatchQueue.main.async {
+                guard let new = self.version(of: response), let old = self.pageVersion, new != old, new != self.offeredVersion,
+                      self.window.isVisible, self.window.attachedSheet == nil else { return }
+                self.offeredVersion = new
+                self.offerUpdate()
+            }
+        }.resume()
+    }
+    func offerUpdate() {
+        let a = NSAlert()
+        a.messageText = "A new version of Image Studio is ready"
+        a.informativeText = "Reloading keeps your settings but clears any photos you've added. You can also press ⌘R later."
+        a.addButton(withTitle: "Reload")
+        a.addButton(withTitle: "Later")
+        a.beginSheetModal(for: window) { if $0 == .alertFirstButtonReturn { self.reloadPage(nil) } }
+    }
+
     @objc func showDownloads(_ sender: Any?) {
         NSWorkspace.shared.open(FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0])
     }
@@ -67,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         decisionHandler(.allow)
     }
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if response.isForMainFrame, response.response.url?.path == startURL.path, let v = version(of: response.response) { pageVersion = v }
         decisionHandler(response.canShowMIMEType ? .allow : .download)
     }
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
