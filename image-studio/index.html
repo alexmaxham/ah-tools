@@ -316,7 +316,7 @@ function wrap(c, s, max, maxLines) {
 /* headline + tag overlay, shared by Featured and Resize */
 function overlay(c, W, H, o) {
   const s = (o.txt || '').trim(), tag = (o.tag || '').trim().toUpperCase(); if (!s && !tag) return;
-  const u = Math.min(W, H), fs = u * o.tsize / 100 * 1.2, m = u * .065, maxW = W * .8 - m, bar = o.tstyle === 'bar';
+  const u = Math.min(W, H), fs = u * o.tsize / 100 * 1.2, m = u * .065, maxW = W * (o.badge === 'cesaward' && W < H * 1.2 ? .765 : .8) - m, bar = o.tstyle === 'bar';
   c.save(); c.font = `800 ${fs}px Archivo, sans-serif`;
   const lines = s ? wrap(c, s, maxW - (bar ? fs * .8 : 0), 3) : [];
   const lh = fs * (bar ? 1.28 : 1.1), tfs = fs * .42, tagH = tag ? tfs * 2.2 : 0, gap = tag && lines.length ? fs * .4 : 0;
@@ -437,7 +437,7 @@ const TOOLS = [
     if (o.badge === 'ah') mark(c, W, H, 'icon', 8, 160 / 19.2, 100, W * 40 / 1920);
     if (o.badge === 'leak') leakMark(c, W, H);
     if (o.badge === 'ec') mark(c, W, H, 'ec', 2, 200 / 19.2, 100, W * 40 / 1920);
-    if (CES.includes(o.badge)) mark(c, W, H, o.badge, 8, W < H * 1.2 ? 17.85 : 210 / 19.2, 100, W * 40 / 1920);   // small text, so larger on square and tall images
+    if (CES.includes(o.badge)) mark(c, W, H, o.badge, 8, (W < H * 1.2 ? 17.85 : 210 / 19.2) * (o.badge === 'cesaward' ? 1.1 : 1), 100, W * 40 / 1920);   // small text, so larger on square and tall images
   },
   regions: (W, H, o, items, it) => [{ x: 0, y: 0, w: W, h: H, it, v: vOf(it, o, 'featured') }],
   samples: () => [asItem(samplePhoto(205), 'Sample photo'), asItem(samplePhoto(20, 1), 'Sample photo 2')]
