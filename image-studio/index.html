@@ -341,37 +341,6 @@ function overlay(c, W, H, o) {
   c.restore();
 }
 
-/* ---------- samples ---------- */
-function sampleCanvas(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); return c; }
-function samplePhoto(hue, warm) {
-  return sampleCanvas(1600, 1200, (c, w, h) => {
-    let g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, `hsl(${hue} 70% ${warm ? 62 : 55}%)`); g.addColorStop(.6, `hsl(${hue + 30} 80% ${warm ? 78 : 72}%)`); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    c.fillStyle = `hsl(45 100% ${warm ? 70 : 88}%)`; c.beginPath(); c.arc(w * .68, h * .36, 90, 0, 7); c.fill();
-    const hill = (yy, col, amp) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 20) c.lineTo(x, yy + Math.sin(x / 210 + amp) * 50 + Math.sin(x / 90) * 14); c.lineTo(w, h); c.fill(); };
-    hill(h * .58, `hsl(${hue + 120} 25% ${warm ? 42 : 36}%)`, 1); hill(h * .7, `hsl(${hue + 110} 30% ${warm ? 30 : 24}%)`, 3); hill(h * .84, `hsl(${hue + 100} 30% ${warm ? 19 : 14}%)`, 5);
-  });
-}
-function sampleShot(accent, title) {
-  return sampleCanvas(1080, 2400, (c, w, h) => {
-    c.fillStyle = '#121316'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#e8e8ea'; c.font = '500 34px Roboto, sans-serif'; c.fillText('9:41', 60, 90);
-    c.font = '700 84px Archivo, sans-serif'; c.fillText(title, 60, 330);
-    for (let i = 0; i < 5; i++) { c.fillStyle = i === 0 ? accent : '#1f2024'; rr(c, 60, 420 + i * 360, w - 120, 320, 48); c.fill(); c.fillStyle = i === 0 ? '#ffffffcc' : '#ffffff22'; rr(c, 110, 480 + i * 360, 420, 40, 20); c.fill(); rr(c, 110, 550 + i * 360, 620, 30, 15); c.fill(); }
-    c.fillStyle = '#2a2b30'; rr(c, 60, h - 200, w - 120, 130, 65); c.fill();
-  });
-}
-function sampleProduct(a, b, s1, s2) {
-  return sampleCanvas(1200, 1400, (c) => {
-    c.fillStyle = '#fff'; c.fillRect(0, 0, 1200, 1400);
-    const g = c.createLinearGradient(300, 0, 900, 0); g.addColorStop(0, a); g.addColorStop(.5, b); g.addColorStop(1, a);
-    c.fillStyle = g; rr(c, 330, 80, 540, 1240, 80); c.fill();
-    c.fillStyle = '#0d0f14'; rr(c, 350, 100, 500, 1200, 64); c.fill();
-    const s = c.createLinearGradient(0, 100, 0, 1300); s.addColorStop(0, s1); s.addColorStop(1, s2); c.fillStyle = s; rr(c, 362, 112, 476, 1176, 56); c.fill();
-    c.fillStyle = '#0d0f14'; c.beginPath(); c.arc(600, 150, 14, 0, 7); c.fill();
-  });
-}
-const asItem = (src, name, extra) => Object.assign({ id: Math.random().toString(36).slice(2), img: src, w: src.width, h: src.height, name, z: 1, px: .5, py: .5, label: '', sample: true }, extra);
-
 /* ---------- presets and options ---------- */
 const PRESETS = [
   ['wide', 'Landscape', 1600, 900, 'Default'], ['yt', 'Small landscape', 1280, 720, 'Articles, YouTube'], ['featured', 'Large landscape', 1920, 1080, 'Full HD'],
@@ -488,7 +457,6 @@ function look(it) {
 function cropNoteText(it, o) {
   if (it.man) return 'You placed this one by hand.';
   if (!o.auto) return 'Off. Photos are cropped from the center.';
-  if (it.sample) return 'Finds the people and phones in your photos and keeps them in the shot.';
   if (!it.subj) return 'Finding the subject… The first photo takes a few seconds.';
   const n = [...new Set(it.subj.filter(b => b.name && b.name !== 'head').map(b => b.name === 'face' ? 'person' : b.name))];
   if (n.length) return `Framed around: ${n.join(', ')}.`;
@@ -515,8 +483,7 @@ const TOOLS = [
     if (o.badge === 'ec') mark(c, W, H, 'ec', 2, 200 / 19.2, 100, W * 40 / 1920);
     if (CES.includes(o.badge)) mark(c, W, H, o.badge, 8, (W < H * 1.2 ? 17.85 : 210 / 19.2) * (o.badge === 'cesaward' ? 1.1 : 1), 100, W * 40 / 1920);   // small text, so larger on square and tall images
   },
-  regions: (W, H, o, items, it) => [{ x: 0, y: 0, w: W, h: H, it, v: vOf(it, o, 'featured') }],
-  samples: () => [asItem(samplePhoto(205), 'Sample photo'), asItem(samplePhoto(20, 1), 'Sample photo 2')]
+  regions: (W, H, o, items, it) => [{ x: 0, y: 0, w: W, h: H, it, v: vOf(it, o, 'featured') }]
 },
 {
   id: 'frame', name: 'Framer', title: 'Screenshot framer',
@@ -561,8 +528,7 @@ const TOOLS = [
     }
     if (o.wm) mark(c, W, H, 'icon', 8, 6.5, 100);
   },
-  regions: () => [],
-  samples: () => [asItem(sampleShot('#3d5afe', 'Settings'), 'Sample screen 1'), asItem(sampleShot(RED, 'Camera'), 'Sample screen 2'), asItem(sampleShot('#00a37a', 'Battery'), 'Sample screen 3')]
+  regions: () => []
 },
 {
   id: 'compare', name: 'Compare', title: 'Photo comparison',
@@ -625,8 +591,7 @@ const TOOLS = [
     });
     if (o.wm) mark(c, W, H, 'icon', o.lpos === 'top' ? 8 : 2, 5.5, 100);
   },
-  regions(W, H, o, items) { return this.cells(W, H, o, items).map(cl => ({ x: cl.clip ? cl.clip[0] : cl.x, y: cl.clip ? cl.clip[1] : cl.y, w: cl.clip ? cl.clip[2] : cl.w, h: cl.clip ? cl.clip[3] : cl.h, it: cl.it, cw: cl.w, ch: cl.h, v: vOf(cl.it, o, 'compare') })); },
-  samples: () => [asItem(samplePhoto(205), 'Sample A', { label: 'Galaxy S26 Ultra' }), asItem(samplePhoto(215, 1), 'Sample B', { label: 'Pixel 11 Pro' })]
+  regions(W, H, o, items) { return this.cells(W, H, o, items).map(cl => ({ x: cl.clip ? cl.clip[0] : cl.x, y: cl.clip ? cl.clip[1] : cl.y, w: cl.clip ? cl.clip[2] : cl.w, h: cl.clip ? cl.clip[3] : cl.h, it: cl.it, cw: cl.w, ch: cl.h, v: vOf(cl.it, o, 'compare') })); }
 },
 {
   id: 'specs', name: 'Specs', title: 'Specs card',
@@ -639,8 +604,7 @@ const TOOLS = [
     + sec('Specs <small>Leave a spec empty to hide it</small>', SPEC_FIELDS.map(([k, l]) => { const v = specOf(o, k); return `<div class="spec"><div class="spec-h"><label for="sp-${k}-a">${l}${k === 'cover' ? ' <small style="font-weight:400;opacity:.65">foldables only</small>' : ''}</label>${o.mode === 'vs' ? `<div class="win" role="group" aria-label="Better ${l}"><span>Better</span><button data-win="${k}" data-v="a" aria-pressed="${v.win === 'a'}">A</button><button data-win="${k}" data-v="b" aria-pressed="${v.win === 'b'}">B</button></div>` : ''}</div><div class="${o.mode === 'vs' ? 'pair' : ''}"><input type="text" id="sp-${k}-a" data-spec="${k}" data-side="a" value="${esc(v.a)}" placeholder="${o.mode === 'vs' ? esc(o.a || 'Phone A') : ''}" aria-label="${l}${o.mode === 'vs' ? ', ' + esc(o.a || 'phone A') : ''}">${o.mode === 'vs' ? `<input type="text" id="sp-${k}-b" data-spec="${k}" data-side="b" value="${esc(v.b)}" placeholder="${esc(o.b || 'Phone B')}" aria-label="${l}, ${esc(o.b || 'phone B')}">` : ''}</div></div>`; }).join('') + '<div class="hint">The specs filled in now are samples to show the layout. Replace them with the real ones.</div>')
     + sec('Look', seg('theme', [['ink', 'Ink'], ['paper', 'Paper']]) + `<div class="row">${tog('cut', 'Remove white behind product photos')}</div><div class="row">${sizeCards('canvas', pick('wide', 'yt', 'featured', 'portrait', 'square'))}</div>`),
   draw(c, W, H, o, items) { drawSpecs(c, W, H, o, items); },
-  regions: () => [],
-  samples: () => [asItem(sampleProduct('#3a4a6b', '#7d93bd', '#5468ff', '#ff7ab6'), 'Sample phone A'), asItem(sampleProduct('#5d5a52', '#c9c4b8', '#2fbf8f', '#1d5fd6'), 'Sample phone B')]
+  regions: () => []
 },
 {
   id: 'review', name: 'Review', title: 'Review score card',
@@ -656,8 +620,7 @@ const TOOLS = [
     + sec('Cons <small>one per line</small>', `<textarea data-k="cons" aria-label="Cons" style="min-height:110px;font:15px/1.45 Roboto,sans-serif">${esc(o.cons)}</textarea><div class="hint">The score, verdict, pros and cons filled in now are samples. Replace them with the real review.</div>`)
     + sec('Look', seg('theme', [['ink', 'Ink'], ['paper', 'Paper']]) + `<div class="row">${tog('cut', 'Remove white behind the product photo')}</div><div class="row">${sizeCards('canvas', pick('wide', 'yt', 'featured', 'portrait', 'square'))}</div>`),
   draw(c, W, H, o, items) { drawReview(c, W, H, o, items); },
-  regions: () => [],
-  samples: () => [asItem(sampleProduct('#3a4a6b', '#7d93bd', '#5468ff', '#ff7ab6'), 'Sample phone')]
+  regions: () => []
 },
 {
   id: 'deal', name: 'Deal', title: 'Deal image',
@@ -674,8 +637,7 @@ const TOOLS = [
       + sec('Size', sizeCards('canvas', DEAL_SIZES));
   },
   draw(c, W, H, o, items) { c.save(); c.scale(W / 3200, H / 1800); drawDeal(c, o, items[0]); c.restore(); },
-  regions: () => [],
-  samples: () => [asItem(sampleProduct('#3a4a6b', '#7d93bd', '#5468ff', '#ff7ab6'), 'Sample product')]
+  regions: () => []
 }
 ];
 const T = id => TOOLS.find(t => t.id === id);
@@ -1066,7 +1028,7 @@ function paint() {
   const t = tool(), its = items(), has = hasContent(), st = $('#stage');
   $('#empty').hidden = has; cv.style.display = has ? '' : 'none';
   if (!has) { $('#meta').innerHTML = ''; st.style.height = ''; $('#est').textContent = ''; return; }
-  if (t.id === 'featured' && O().auto) [cur(), ...its].forEach(i => { if (!i.sample) look(i); });
+  if (t.id === 'featured' && O().auto) [cur(), ...its].forEach(look);
   const [W, H] = outSize(), cs = getComputedStyle(st);
   const narrow = matchMedia('(max-width:900px)').matches, pad = parseFloat(cs.paddingTop);
   const aw = st.clientWidth - parseFloat(cs.paddingLeft) * 2, ah = (narrow ? Math.min(innerHeight * .52, 520) : st.clientHeight) - pad * 2 - 14;
@@ -1079,7 +1041,7 @@ function paint() {
   t.draw(ctx, W, H, O(), its, cur());
   cv.classList.toggle('pan', !!t.pan && its.length > 0 && t.regions(W, H, O(), its, cur()).length > 0);
   const n = its.length;
-  $('#meta').innerHTML = `<span><b>${W} × ${H}</b></span>${t.batch && n > 1 ? `<span>Image <b>${S.sel[S.tool] + 1}</b> of ${n}</span>` : ''}${its.some(i => i.sample) ? '<span>Sample images. Add your own.</span>' : ''}`;
+  $('#meta').innerHTML = `<span><b>${W} × ${H}</b></span>${t.batch && n > 1 ? `<span>Image <b>${S.sel[S.tool] + 1}</b> of ${n}</span>` : ''}`;
   outName(); estimate();
 }
 function renderTools() {
@@ -1093,16 +1055,16 @@ function renderPanel() {
 }
 function renderStrip() {
   const t = tool(), its = items(), sel = S.sel[S.tool];
-  const canAdd = !t.max || its.filter(i => !i.sample).length < t.max || its.some(i => i.sample);
+  const canAdd = !t.max || its.length < t.max;
   const labels = t.id === 'compare';
-  $('#strip').innerHTML = its.map((it, i) => `<div class="thumb"><button class="pick" data-pick="${i}" aria-pressed="${i === sel}" aria-label="Select ${esc(it.name)}" style="background-image:url(${it.thumb})"></button>${it.sample ? '<span class="tag">Sample</span>' : t.id === 'specs' ? `<span class="tag">${'AB'[i]}</span>` : ''}<button class="x" data-rm="${i}" aria-label="Remove ${esc(it.name)}">${X_SVG}</button>${labels ? `<input type="text" data-label="${i}" value="${esc(it.label)}" placeholder="Label" aria-label="Label for photo ${i + 1}">` : ''}</div>`).join('')
+  $('#strip').innerHTML = its.map((it, i) => `<div class="thumb"><button class="pick" data-pick="${i}" aria-pressed="${i === sel}" aria-label="Select ${esc(it.name)}" style="background-image:url(${it.thumb})"></button>${t.id === 'specs' ? `<span class="tag">${'AB'[i]}</span>` : ''}<button class="x" data-rm="${i}" aria-label="Remove ${esc(it.name)}">${X_SVG}</button>${labels ? `<input type="text" data-label="${i}" value="${esc(it.label)}" placeholder="Label" aria-label="Label for photo ${i + 1}">` : ''}</div>`).join('')
     + (canAdd ? `<button class="add" id="add" aria-label="Add images"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>` : '')
     + (its.length > 1 ? `<div class="order"><button class="icon-btn" data-move="-1" aria-label="Move selected earlier" ${sel === 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 6-6 6 6 6"/></svg></button><button class="icon-btn" data-move="1" aria-label="Move selected later" ${sel === its.length - 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></div>` : '')
     + `<div class="note">${t.batch ? 'Each image is saved on its own, with its own crop.' : t.id === 'specs' ? 'Product photos are optional. On white works best.' : t.max ? `Up to ${t.max} image${t.max > 1 ? 's' : ''}. Paste works too.` : ''}</div>`;
 }
 function renderEmpty() {
   const t = tool();
-  $('#empty').innerHTML = `<div class="ill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICON[t.id]}</svg></div><h2>${t.empty[0]}</h2><p>${t.empty[1]}</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="primary" data-choose>Choose images</button><button class="secondary" data-samples>Use samples</button></div>`;
+  $('#empty').innerHTML = `<div class="ill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICON[t.id]}</svg></div><h2>${t.empty[0]}</h2><p>${t.empty[1]}</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="primary" data-choose>Choose images</button></div>`;
 }
 function renderExport() {
   const t = tool();
@@ -1126,18 +1088,17 @@ function baseName() { return slug($('#fname').value.trim()) || defaultBase(); }
   const home = $('.brand a'); let armed = 0;
   if (!/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)) { home.href = 'https://alexmaxham.github.io/ah-tools/'; home.target = '_blank'; home.rel = 'noopener'; }
   home.addEventListener('click', e => {
-    if (home.target || e.metaKey || e.ctrlKey || e.shiftKey || !TOOLS.some(t => S.items[t.id].some(i => !i.sample))) return;
+    if (home.target || e.metaKey || e.ctrlKey || e.shiftKey || !TOOLS.some(t => S.items[t.id].length)) return;
     if (Date.now() - armed < 6000) return;
     e.preventDefault(); armed = Date.now(); toast('Leaving clears the photos you added. Click the logo again to leave.');
   });
 }
-function exportItems() { const its = items(), real = its.filter(i => !i.sample); return real.length ? real : its; }
 function jobs() {
   const t = tool(), o = O(), b = baseName(), ext = $('#fmt').value;
   if (!hasContent()) return [];
   let list = [];
   if (t.batch) {
-    const its = exportItems();
+    const its = items();
     its.forEach((it, i) => list.push({ it, o, name: b + (its.length > 1 ? '-' + (i + 1) : '') }));
   } else list = [{ it: cur(), o, name: b }];
   list.forEach(j => j.name += '.' + ext); return list;
@@ -1149,7 +1110,7 @@ async function renderJob(j, quick) {
   const t = tool(), [W, H] = t.size(j.o, items()), c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
   if ($('#fmt').value === 'jpg') { x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); }
-  const use = t.batch ? items() : exportItems(), swap = [];
+  const use = t.batch ? items() : items(), swap = [];
   if (!quick && !j.o.cut) await Promise.all((t.batch ? [j.it] : use).filter(it => it?.big).map(async it => {
     const z = t.pan && vOf(it, j.o, t.id).z || 1;
     const need = t.batch ? Math.max(W / it.w, H / it.h) * z * it.w : 2 * Math.max(W, H) * z * Math.min(1, it.w / it.h);
@@ -1331,7 +1292,7 @@ async function addFiles(files) {
   files = [...files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i.test(f.name || ''));
   if (!files.length) return;
   remember();
-  const t = tool(); let list = items().filter(i => !i.sample);
+  const t = tool(); let list = [...items()];
   const got = [], n = files.length; let done = 0;
   const say = () => busy(true, n > 1 ? `Opening ${done + 1} of ${n}…` : 'Opening photo…'); if (n > 1 || files[0].size > 4e6) say();
   try {
@@ -1348,7 +1309,6 @@ async function addFiles(files) {
   S.items[t.id] = list; S.sel[t.id] = Math.max(0, list.indexOf(added[0]));
   renderStrip(); renderPanel(); renderExport(); draw();
 }
-function loadSamples(id) { const t = T(id); S.items[id] = t.samples(); S.items[id].forEach(thumbOf); S.sel[id] = 0; }
 
 /* ---------- events ---------- */
 $('#tools').addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (!b) return; S.tool = b.dataset.tool; persist(); renderAll(); });
@@ -1396,7 +1356,7 @@ $('#strip').addEventListener('click', e => {
   if (e.target.closest('#add')) $('#file').click();
 });
 $('#strip').addEventListener('input', e => { const i = e.target.dataset.label; if (i == null) return; remember(); items()[+i].label = e.target.value; draw(); });
-$('#empty').addEventListener('click', e => { if (e.target.closest('[data-choose]')) $('#file').click(); if (e.target.closest('[data-samples]')) { loadSamples(S.tool); renderAll(); } });
+$('#empty').addEventListener('click', e => { if (e.target.closest('[data-choose]')) $('#file').click(); });
 $('#file').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
 $('#framefile').addEventListener('change', e => { const f = e.target.files[0]; if (f) addFrame(f); e.target.value = ''; });
 $('#fname').addEventListener('input', e => { S.names[S.tool] = e.target.value; persist(); outName(); });
@@ -1470,10 +1430,9 @@ try {
     history.replaceState(null, '', location.pathname); persist();
   }
 } catch (e) {}
-for (const t of TOOLS) loadSamples(t.id);
 renderAll();
 loadFrames();
-Promise.all([assetsReady, fontsReady]).then(() => { for (const t of TOOLS) if (S.items[t.id].every(i => i.sample)) loadSamples(t.id); renderStrip(); draw(); });
+Promise.all([assetsReady, fontsReady]).then(draw);
 }
 </script>
 </body>
