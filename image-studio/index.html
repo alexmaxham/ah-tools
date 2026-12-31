@@ -7,7 +7,7 @@
 <link rel="icon" href="assets/ah-favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="assets/ah-favicon.png" sizes="270x270" type="image/png">
 <link rel="apple-touch-icon" href="assets/ah-favicon.png">
-<meta name="claude:search" content="A dark, studio-style image editor for Android Headlines that runs in the browser on phones, tablets and computers. It makes featured images with the AH logo, Editors' Choice or CES badges or a centred leak watermark, resizes photos to every social size at once, adds headlines and tags, frames screenshots in drawn or uploaded phone frames, builds camera comparisons, review score cards with pros and cons, deal graphics and spec cards with a field for each spec (display, processor, RAM, storage, cameras, battery, charging, colours, price). Saves to a size target, to the device or to Google Drive. Similar to a lightweight Canva.">
+<meta name="claude:search" content="A dark, studio-style image editor for Android Headlines that runs in the browser on phones, tablets and computers. It makes featured images with the AH logo, Editors' Choice or CES badges or a centred leak watermark, in every social size, adds headlines and tags, frames screenshots in drawn or uploaded phone frames, builds camera comparisons, review score cards with pros and cons, deal graphics and spec cards with a field for each spec (display, processor, RAM, storage, cameras, battery, charging, colours, price). Saves to a size target, to the device or to Google Drive. Similar to a lightweight Canva.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
@@ -124,12 +124,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--mute);outline:none}
 .tog input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
 .tog input:checked{background:var(--red)}
 .tog input:checked::after{transform:translateX(18px)}
-.grid9{display:grid;grid-template-columns:repeat(3,40px);gap:4px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:11px;width:max-content}
-.grid9 button{width:40px;height:40px;border-radius:8px;border:0;background:none;display:grid;place-items:center}
-.grid9 button i{width:9px;height:9px;border-radius:2px;background:var(--line2)}
-.grid9 button[aria-pressed=true] i{background:var(--red);width:14px;height:14px}
-.inline{display:flex;gap:16px;align-items:flex-start}
-.inline>div:last-child{flex:1}
 .hint{font-size:12.5px;color:var(--mute);margin-top:8px}
 .ghost{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:40px;padding:6px 12px;color:var(--dim);font-size:13.5px}
 .ghost:hover{color:var(--ink)}
@@ -259,8 +253,7 @@ const assetsReady = Promise.all([
   loadImg('assets/ah-icon.png').then(i => A.icon = i),
   loadImg('assets/editors-choice.png').then(i => A.ec = i),
   loadImg('assets/ces-2027.png').then(i => A.ces = i),
-  loadImg('assets/ces-2027-award.png').then(i => A.cesaward = i),
-  loadImg('assets/ah-logo-white.png').then(i => A.logo = i)
+  loadImg('assets/ces-2027-award.png').then(i => A.cesaward = i)
 ]).catch(() => {});
 const fontsReady = Promise.all(['500 40px Archivo','600 40px Archivo','700 40px Archivo','800 40px Archivo','900 40px Archivo','400 40px Roboto','500 40px Roboto','700 40px Roboto'].map(f => document.fonts.load(f))).catch(() => {});
 
@@ -313,7 +306,7 @@ function wrap(c, s, max, maxLines) {
   return lines.map(l => fit(c, l, max));
 }
 
-/* headline + tag overlay, shared by Featured and Resize */
+/* headline + tag overlay, for Featured */
 function overlay(c, W, H, o) {
   const s = (o.txt || '').trim(), tag = (o.tag || '').trim().toUpperCase(); if (!s && !tag) return;
   const u = Math.min(W, H), fs = u * o.tsize / 100 * 1.2, m = u * .065, maxW = W * (o.badge === 'cesaward' && W < H * 1.2 ? .765 : .8) - m, bar = o.tstyle === 'bar';
@@ -393,7 +386,6 @@ const presetSize = (id, o) => { const p = PRESETS.find(p => p[0] === id) || PRES
 const BGS = { ink: INK, paper: PAPER, white: '#FFFFFF', red: RED };
 const ICON = {
   featured: '<path d="M3 5h18v14H3z"/><path d="m3 15 5-5 4 4 3-3 6 6"/><path d="M16 5v4h5"/>',
-  resize: '<path d="M4 9V4h5M20 15v5h-5M4 4l7 7M20 20l-7-7"/>',
   frame: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 5.5h2"/>',
   compare: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20"/>',
   specs: '<path d="M4 5h16M4 10h16M4 15h16M4 20h16M10 5v15"/>',
@@ -414,10 +406,9 @@ const SAMPLE_SPECS = {
   price: { a: '$1,299', b: '$1,099', win: 'b' }
 };
 
-// which crop a picture uses: Resize keeps one per size
+// which crop a picture uses: Compare can share one across photos
 function vOf(it, o, toolId) {
   if (toolId === 'compare') return o.sync ? o : it;
-  if (toolId === 'resize') { const k = o.preset === 'custom' ? `c${o.cw}x${o.ch}` : o.preset; it.crops ||= {}; return it.crops[k] ||= { z: 1, px: .5, py: .5 }; }
   return it;
 }
 
@@ -441,28 +432,6 @@ const TOOLS = [
   },
   regions: (W, H, o, items, it) => [{ x: 0, y: 0, w: W, h: H, it, v: vOf(it, o, 'featured') }],
   samples: () => [asItem(samplePhoto(205), 'Sample photo'), asItem(samplePhoto(20, 1), 'Sample photo 2')]
-},
-{
-  id: 'resize', name: 'Resize', title: 'Resize & watermark',
-  blurb: 'Social sizes in one tap, with the AH watermark where you want it. Turn on Several sizes to get every size from each photo in one ZIP.',
-  batch: true, pan: true, fmt: 'jpg', defName: 'ah-social',
-  empty: ['Drop photos to resize', 'Pick a size, set the watermark, then save one or all of them.'],
-  def: { preset: 'wide', cw: 1600, ch: 900, multi: false, sizes: ['wide', 'yt', 'portrait', 'tall', 'square'], fit: 'fill', pad: 'blur', wm: true, leak: false, wmKind: 'icon', pos: 8, wmSize: 8, wmOp: 100, ...TEXT_DEF },
-  size: o => presetSize(o.preset, o),
-  panel: o => sec('Size', sizeCards('preset', PRESETS) + customSize(o, 'preset')
-      + `<div class="row">${tog('multi', 'Save several sizes at once')}</div>`
-      + (o.multi ? `<div class="chips" role="group" aria-label="Sizes to save">${PRESETS.filter(p => p[0] !== 'custom').map(p => `<button data-multi="${p[0]}" aria-pressed="${o.sizes.includes(p[0])}">${o.sizes.includes(p[0]) ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>' : ''}${p[1]}</button>`).join('')}</div><div class="hint">Each size keeps its own crop: pick a size card above to check and adjust it.</div>` : ''))
-    + sec('Fit', seg('fit', [['fill', 'Fill and crop'], ['fit', 'Show whole photo']]) + (o.fit === 'fit' ? `<div class="row"><div class="lbl">Background</div>${seg('pad', [['blur', 'Blurred'], ['ink', 'Ink'], ['white', 'White']])}</div>` : ''))
-    + textSec(o) + wmSec(o) + (o.fit === 'fill' ? cropSec() : ''),
-  draw(c, W, H, o, items, it) {
-    if (o.fit === 'fill') { c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); cover(c, it, 0, 0, W, H, vOf(it, o, 'resize')); }
-    else { if (o.pad === 'blur') blurFill(c, it, W, H, .25); else { c.fillStyle = o.pad === 'white' ? '#fff' : INK; c.fillRect(0, 0, W, H); } containImg(c, it.img, it.w, it.h, 0, 0, W, H); }
-    overlay(c, W, H, o);
-    if (o.wm && o.leak) leakMark(c, W, H);
-    else if (o.wm) mark(c, W, H, o.wmKind, o.pos, o.wmSize, o.wmOp);
-  },
-  regions: (W, H, o, items, it) => o.fit === 'fill' ? [{ x: 0, y: 0, w: W, h: H, it, v: vOf(it, o, 'resize') }] : [],
-  samples: () => [asItem(samplePhoto(190), 'Sample photo'), asItem(samplePhoto(330, 1), 'Sample photo 2')]
 },
 {
   id: 'frame', name: 'Framer', title: 'Screenshot framer',
@@ -970,8 +939,6 @@ const range = (k, l, min, max, step, unit) => `<div class="row"><div class="lbl"
 const tog = (k, l) => `<label class="tog"><span>${l}</span><input type="checkbox" data-k="${k}" ${O()[k] ? 'checked' : ''}></label>`;
 const sizeCards = (k, list) => `<div class="cards">${list.map(([v, l, w, h, use]) => { const r = w && h ? w / h : 1.4, bw = r >= 1 ? 24 : Math.round(24 * r), bh = r >= 1 ? Math.round(24 / r) : 24; return `<button data-seg="${k}" data-v="${v}" aria-pressed="${O()[k] === v}"><span class="shape"><i style="width:${bw}px;height:${bh}px;${v === 'custom' || v === 'auto' ? 'border-style:dashed' : ''}"></i></span><span><b>${l}</b><small>${w ? w + ' × ' + h : use}${w ? ' · ' + use : ''}</small></span></button>`; }).join('')}</div>`;
 const swatches = (k, list, customKey) => `<div class="swatches">${list.map(([v, bg, t]) => `<button data-seg="${k}" data-v="${v}" aria-pressed="${O()[k] === v}" title="${t || v}" aria-label="${t || v}" style="background:${bg}"></button>`).join('')}${customKey ? `<label title="Custom colour" aria-label="Custom colour" style="${O()[k] === 'custom' ? 'border:2px solid #fff;box-shadow:0 0 0 3px #0E0E10,0 0 0 5px #E6232A;' : ''}background:${O()[k] === 'custom' ? esc(O()[customKey]) : 'none'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><input type="color" data-color="${k}" data-ck="${customKey}" value="${esc(O()[customKey])}"></label>` : ''}</div>`;
-const grid9 = k => `<div class="grid9" role="group" aria-label="Position">${['Top left', 'Top centre', 'Top right', 'Middle left', 'Centre', 'Middle right', 'Bottom left', 'Bottom centre', 'Bottom right'].map((l, i) => `<button data-seg="${k}" data-v="${i}" aria-label="${l}" title="${l}" aria-pressed="${+O()[k] === i}"><i></i></button>`).join('')}</div>`;
-const wmSec = o => sec(`Watermark ${tog('wm', '').replace('class="tog"', 'class="tog" style="min-height:0"')}`, o.wm ? `${tog('leak', 'Leak watermark')}${o.leak ? '<div class="hint">AH logo in the center, 20% of the width at 25% opacity.</div>' : `<div class="inline"><div>${grid9('pos')}</div><div>${seg('wmKind', [['icon', 'AH icon'], ['logo', 'Full logo']])}${range('wmSize', 'Size', 3, 30, .5, '%')}${range('wmOp', 'Opacity', 20, 100, 1, '%')}</div></div>${o.wmKind === 'logo' ? '<div class="hint">The full logo has white words: use it on darker photos.</div>' : ''}`}` : '<div class="hint">Off.</div>');
 const textSec = o => sec('Text <small>optional</small>', `<div class="lbl">Headline</div><input type="text" data-k="txt" value="${esc(o.txt)}" placeholder="e.g. Galaxy S26 Ultra review"><div class="row"><div class="lbl">Tag</div><input type="text" data-k="tag" value="${esc(o.tag)}" placeholder="e.g. Exclusive, Leak, Deal"></div>` + ((o.txt || o.tag) ? `<div class="row">${seg('tstyle', [['fade', 'Dark fade'], ['bar', 'Red bar'], ['plain', 'Plain']])}</div><div class="row">${seg('tpos', [['top', 'Top'], ['bottom', 'Bottom']])}</div>${range('tsize', 'Text size', 3, 11, .5, '')}` : ''));
 function cropSec() {
   const v = view(); if (!v) return '';
@@ -994,13 +961,13 @@ function view() { const t = tool(); if (!t.pan || !items().length) return null; 
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ v: 2, tool: S.tool, opt: S.opt, names: S.names, fmts: S.fmts, targets: S.targets, presets: S.presets, drive: S.drive })); } catch (e) {} };
 
 const hist = {}, fut = {};
-const snap = () => JSON.stringify({ o: O(), v: items().map(i => [i.z, i.px, i.py, i.label, i.crops || null]) });
+const snap = () => JSON.stringify({ o: O(), v: items().map(i => [i.z, i.px, i.py, i.label]) });
 let snapT = 0;
 function remember() {
   const now = Date.now(); if (now - snapT < 600) { snapT = now; return; } snapT = now;
   (hist[S.tool] ||= []).push(snap()); if (hist[S.tool].length > 80) hist[S.tool].shift(); fut[S.tool] = []; undoUi();
 }
-function restore(s) { const d = JSON.parse(s); S.opt[S.tool] = d.o; items().forEach((it, i) => { if (d.v[i]) { [it.z, it.px, it.py, it.label] = d.v[i]; it.crops = d.v[i][4] || undefined; } }); }
+function restore(s) { const d = JSON.parse(s); S.opt[S.tool] = d.o; items().forEach((it, i) => { if (d.v[i]) { [it.z, it.px, it.py, it.label] = d.v[i]; } }); }
 function undo(dir) { const a = dir > 0 ? fut : hist, b = dir > 0 ? hist : fut; const st = a[S.tool]; if (!st || !st.length) return; (b[S.tool] ||= []).push(snap()); restore(st.pop()); snapT = 0; renderAll(); persist(); }
 function undoUi() { $('#undo').disabled = !(hist[S.tool] || []).length; $('#redo').disabled = !(fut[S.tool] || []).length; }
 
@@ -1078,14 +1045,13 @@ function baseName() { return slug($('#fname').value.trim()) || defaultBase(); }
   });
 }
 function exportItems() { const its = items(), real = its.filter(i => !i.sample); return real.length ? real : its; }
-const sizeName = id => slug(PRESETS.find(p => p[0] === id)[1]).toLowerCase();
 function jobs() {
   const t = tool(), o = O(), b = baseName(), ext = $('#fmt').value;
   if (!hasContent()) return [];
   let list = [];
   if (t.batch) {
-    const its = exportItems(), sizes = t.id === 'resize' && o.multi && o.sizes.length ? PRESETS.map(p => p[0]).filter(id => o.sizes.includes(id)) : [null];
-    its.forEach((it, i) => sizes.forEach(sz => list.push({ it, o: sz ? { ...o, preset: sz } : o, name: b + (sz ? '-' + sizeName(sz) : '') + (its.length > 1 ? '-' + (i + 1) : '') })));
+    const its = exportItems();
+    its.forEach((it, i) => list.push({ it, o, name: b + (its.length > 1 ? '-' + (i + 1) : '') }));
   } else list = [{ it: cur(), o, name: b }];
   list.forEach(j => j.name += '.' + ext); return list;
 }
@@ -1264,7 +1230,6 @@ function loadSamples(id) { const t = T(id); S.items[id] = t.samples(); S.items[i
 $('#tools').addEventListener('click', e => { const b = e.target.closest('[data-tool]'); if (!b) return; S.tool = b.dataset.tool; persist(); renderAll(); });
 $('#insp').addEventListener('click', e => {
   const b = e.target.closest('[data-seg]'); if (b) { remember(); const k = b.dataset.seg, v = b.dataset.v; O()[k] = typeof tool().def[k] === 'number' ? +v : v; persist(); renderPanel(); renderExport(); draw(); return; }
-  const mu = e.target.closest('[data-multi]'); if (mu) { remember(); const o = O(), id = mu.dataset.multi; o.sizes = o.sizes.includes(id) ? o.sizes.filter(s => s !== id) : [...o.sizes, id]; persist(); renderPanel(); renderExport(); draw(); return; }
   const wb = e.target.closest('[data-win]'); if (wb) { remember(); const v = specOf(O(), wb.dataset.win); v.win = v.win === wb.dataset.v ? '' : wb.dataset.v; persist(); renderPanel(); draw(); return; }
   const fr = e.target.closest('[data-frame]'); if (fr) { remember(); O().frameId = fr.dataset.frame; persist(); renderPanel(); draw(); return; }
   const df = e.target.closest('[data-delframe]'); if (df) { const id = df.dataset.delframe; FR = FR.filter(f => f.id !== id); idb.del(id).catch(() => {}); if (O().frameId === id) O().frameId = ''; persist(); renderPanel(); draw(); return; }
