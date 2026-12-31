@@ -474,14 +474,16 @@ function autoFrame(it, W, H) {
   const at = [slide(it.subj, 'x0', 'x1', W / (it.w * s), .5), slide(it.subj, 'y0', 'y1', H / (it.h * s), people ? .45 : .5)];
   it.framed = { id, at }; return at;
 }
+let lookLine = Promise.resolve();
 function look(it) {
-  return it.look ||= (async () => {
+  return it.look ||= lookLine = lookLine.then(async () => {
+    do await new Promise(ok => setTimeout(ok, drag ? 150 : 16)); while (drag);   // never stutter a drag
     let list = []; it.weak = false;
     try { list = await findSubjects(it); } catch (e) { it.weak = true; }
     if (!list.some(b => b.key)) list = list.concat(busyArea(it));
     it.subj = list; it.framed = null;
-    if (S.tool === 'featured') { if (it === cur()) cropNote(); draw(); }
-  })();
+    if (S.tool === 'featured' && it === cur()) { cropNote(); draw(); }
+  });
 }
 function cropNoteText(it, o) {
   if (it.man) return 'You placed this one by hand.';
@@ -1064,7 +1066,7 @@ function paint() {
   const t = tool(), its = items(), has = hasContent(), st = $('#stage');
   $('#empty').hidden = has; cv.style.display = has ? '' : 'none';
   if (!has) { $('#meta').innerHTML = ''; st.style.height = ''; $('#est').textContent = ''; return; }
-  if (t.id === 'featured' && O().auto) its.forEach(i => { if (!i.sample) look(i); });
+  if (t.id === 'featured' && O().auto) [cur(), ...its].forEach(i => { if (!i.sample) look(i); });
   const [W, H] = outSize(), cs = getComputedStyle(st);
   const narrow = matchMedia('(max-width:900px)').matches, pad = parseFloat(cs.paddingTop);
   const aw = st.clientWidth - parseFloat(cs.paddingLeft) * 2, ah = (narrow ? Math.min(innerHeight * .52, 520) : st.clientHeight) - pad * 2 - 14;
@@ -1141,13 +1143,21 @@ function jobs() {
   list.forEach(j => j.name += '.' + ext); return list;
 }
 function outName() { const ns = jobs().map(j => j.name); $('#outname').textContent = !ns.length ? '' : ns.length > 1 ? `${ns.length} files in one ZIP: ${ns[0]}, …` : ns[0]; }
-async function renderJob(j) {
+async function renderJob(j, quick) {
   await Promise.all([assetsReady, fontsReady]);
   if (j.o.auto && j.it?.look) await j.it.look;
   const t = tool(), [W, H] = t.size(j.o, items()), c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
   if ($('#fmt').value === 'jpg') { x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); }
-  t.draw(x, W, H, j.o, t.batch ? items() : exportItems(), j.it);
+  const use = t.batch ? items() : exportItems(), swap = [];
+  if (!quick && !j.o.cut) await Promise.all((t.batch ? [j.it] : use).filter(it => it?.big).map(async it => {
+    const z = t.pan && vOf(it, j.o, t.id).z || 1;
+    const need = t.batch ? Math.max(W / it.w, H / it.h) * z * it.w : 2 * Math.max(W, H) * z * Math.min(1, it.w / it.h);
+    if (need <= it.img.width) return;
+    const full = await original(it, need); if (full) swap.push([it, it.img, full]); else toast(`${it.name} has moved or changed, so a smaller copy was used.`);
+  }));
+  try { swap.forEach(([it, , full]) => it.img = full); t.draw(x, W, H, j.o, use, j.it); }
+  finally { swap.forEach(([it, copy, full]) => { it.img = copy; full.close?.(); }); }
   return c;
 }
 const toBlob = (c, type, q) => new Promise(ok => c.toBlob(ok, type, q));
@@ -1175,7 +1185,7 @@ function estimate() {
   estT = setTimeout(async () => {
     const js = jobs(); if (!js.length) { $('#est').textContent = ''; return; }
     try {
-      const r = await encode(await renderJob(js[0])); if (n !== estN) return;
+      const r = await encode(await renderJob(js[0], true)); if (n !== estN) return;
       const e = $('#est'); e.textContent = (js.length > 1 ? 'each ≈ ' : '≈ ') + kb(r.blob.size) + (r.shrunk ? ` at ${r.shrunk[0]} × ${r.shrunk[1]}` : '');
       e.className = r.over ? 'over' : ''; if (r.over) e.textContent += $('#fmt').value === 'png' ? ' · PNG ignores the size target' : ' · over the target';
     } catch (err) { if (n === estN) $('#est').textContent = ''; }
@@ -1185,8 +1195,8 @@ let jszip = null;
 const loadScript = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Could not load ' + src)); document.head.appendChild(s); });
 const loadZip = () => jszip || (jszip = loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').then(() => window.JSZip));
 async function buildAll(progress) {
-  const js = jobs(), out = [];
-  for (let i = 0; i < js.length; i++) { progress && progress(i, js.length); const r = await encode(await renderJob(js[i])); out.push({ name: js[i].name, blob: r.blob }); }
+  const js = jobs(), out = []; let done = 0; progress && progress(0, js.length);
+  await inLanes(js.length, async i => { const r = await encode(await renderJob(js[i])); out[i] = { name: js[i].name, blob: r.blob }; if (++done < js.length && progress) progress(done, js.length); });
   return out;
 }
 
@@ -1286,15 +1296,35 @@ async function driveUpload() {
 let heic = null;
 const loadHeic = () => heic || (heic = loadScript('https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js').then(() => window.heic2any));
 const isHeic = f => /hei[cf]/i.test(f.type || '') || /\.hei[cf]$/i.test(f.name || '');
+// Big photos: the editor works on a copy up to 2048 px, and saving goes back to the original file
+const WORK = 2048, LANES = (navigator.hardwareConcurrency || 2) >= 8 && !/Mobi|Android|iPhone|iPad/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1) ? 4 : 2;   // photos handled at once
+async function inLanes(n, job) { let next = 0; await Promise.all(Array.from({ length: Math.min(LANES, n) }, async () => { while (next < n) await job(next++); })); }
+async function shrink(it, k) {
+  const w = Math.max(1, Math.round(it.w * k)), h = Math.max(1, Math.round(it.h * k));
+  try { const b = await createImageBitmap(it.file, k < 1 ? { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' } : {}); if (b.width === w && b.height === h) return b; b.close(); } catch (e) {}
+  return null;
+}
+async function workCopy(it) {
+  const k = WORK / Math.max(it.w, it.h);
+  if (k < .8) { it.img = await shrink(it, k) || small(it, WORK); it.big = true; }
+  thumbOf(it); return it;
+}
+// the original file again, at the width being saved
+async function original(it, width) {
+  const b = await shrink(it, Math.min(1, width / it.w)); if (b) return b;
+  const url = URL.createObjectURL(it.file);
+  try { const i = await loadImg(url); await i.decode?.().catch(() => {}); return i; } catch (e) { return null; } finally { URL.revokeObjectURL(url); }
+}
 async function readFile(f) {
-  let url = URL.createObjectURL(f), img = null;
+  let url = URL.createObjectURL(f), img = null, file = f;
   try { img = await loadImg(url); } catch (e) { img = null; }
   if (!img && isHeic(f)) {
-    try { busy(true, 'Converting iPhone photo…'); const conv = await (await loadHeic())({ blob: f, toType: 'image/jpeg', quality: .92 }); URL.revokeObjectURL(url); url = URL.createObjectURL(Array.isArray(conv) ? conv[0] : conv); img = await loadImg(url); }
+    try { busy(true, 'Converting iPhone photo…'); const conv = await (await loadHeic())({ blob: f, toType: 'image/jpeg', quality: .92 }); URL.revokeObjectURL(url); file = Array.isArray(conv) ? conv[0] : conv; url = URL.createObjectURL(file); img = await loadImg(url); }
     catch (e) { img = null; } finally { busy(false); }
   }
   if (!img) { URL.revokeObjectURL(url); toast(`${f.name || 'That file'} could not be opened. Try a JPG or PNG.`); return null; }
-  return { id: Math.random().toString(36).slice(2), img, w: img.naturalWidth, h: img.naturalHeight, name: f.name || 'Pasted image', z: 1, px: .5, py: .5, label: '', thumb: url };
+  const it = await workCopy({ id: Math.random().toString(36).slice(2), img, file, w: img.naturalWidth, h: img.naturalHeight, name: f.name || 'Pasted image', z: 1, px: .5, py: .5, label: '' });
+  URL.revokeObjectURL(url); return it;
 }
 function thumbOf(it) { if (it.thumb) return; const k = 200 / Math.max(it.w, it.h), c = document.createElement('canvas'); c.width = Math.round(it.w * k); c.height = Math.round(it.h * k); c.getContext('2d').drawImage(it.img, 0, 0, c.width, c.height); it.thumb = c.toDataURL('image/jpeg', .7); }
 async function addFiles(files) {
@@ -1302,7 +1332,15 @@ async function addFiles(files) {
   if (!files.length) return;
   remember();
   const t = tool(); let list = items().filter(i => !i.sample);
-  const added = []; for (const f of files) { const it = await readFile(f); if (it) added.push(it); }
+  const got = [], n = files.length; let done = 0;
+  const say = () => busy(true, n > 1 ? `Opening ${done + 1} of ${n}…` : 'Opening photo…'); if (n > 1 || files[0].size > 4e6) say();
+  try {
+    await inLanes(n, async i => {
+      try { got[i] = await readFile(files[i]); } catch (e) { toast(`${files[i].name || 'That file'} could not be opened.`); }
+      if (++done < n) say();
+    });
+  } finally { busy(false); }
+  const added = got.filter(Boolean);
   if (!added.length) return;
   if (t.id === 'compare') added.forEach((it, i) => it.label = 'Photo ' + 'ABCD'[(list.length + i) % 4]);
   list = t.max === 1 ? added.slice(-1) : list.concat(added);
