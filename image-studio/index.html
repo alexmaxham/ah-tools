@@ -46,7 +46,7 @@ header{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding:10px ma
 .stage canvas{display:block;border-radius:6px;box-shadow:0 30px 80px -20px #000,0 0 0 1px #ffffff14;touch-action:none;background:repeating-conic-gradient(#222 0 25%,#1a1a1a 0 50%) 0 0/20px 20px}
 .stage canvas.pan{cursor:grab}
 .stage canvas.pan:active{cursor:grabbing}
-.meta{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font-size:12.5px;color:var(--mute);white-space:nowrap;display:flex;gap:12px}
+.meta{font-size:12.5px;color:var(--mute);white-space:nowrap;display:flex;gap:12px}
 .meta b{color:var(--dim);font-weight:500}
 .drop{position:absolute;inset:16px;border:2px dashed var(--red);border-radius:18px;background:#E6232A14;display:none;place-items:center;font:700 20px Archivo,sans-serif;pointer-events:none;z-index:5}
 body.dragging .drop{display:grid}
@@ -67,6 +67,9 @@ body.dragging .drop{display:grid}
 .add{flex:none;width:96px;height:64px;border-radius:9px;border:1.5px dashed var(--line2);background:none;color:var(--dim);display:grid;place-items:center;align-self:flex-start}
 .add:hover{color:var(--ink);border-color:var(--mute)}
 .strip .note{font-size:12.5px;color:var(--mute);flex:none;max-width:220px;align-self:center}
+.metarow{flex:none;position:relative;display:flex;align-items:center;justify-content:center;height:40px}
+.clear{position:absolute;right:max(16px,env(safe-area-inset-right));top:2px;height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--line2);background:none;color:var(--ink);font-weight:600;font-size:13px;white-space:nowrap}
+.clear:hover{border-color:var(--mute)}
 .order{display:flex;gap:4px;flex:none;align-self:flex-start}
 .order .icon-btn{width:34px;height:34px}
 
@@ -167,6 +170,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--mute);outline:none}
 .status a{color:#fff}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:#111;font-weight:500;padding:11px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:calc(100vw - 32px)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.act{white-space:nowrap;pointer-events:auto;display:flex;align-items:center;gap:14px;padding:6px 6px 6px 18px}
+.toast button{border:0;border-radius:8px;background:#111;color:#fff;font-weight:600;height:36px;padding:0 14px}
 .busy{position:absolute;inset:0;display:none;place-items:center;background:#0009;font-weight:500;z-index:4}
 .busy.on{display:grid}
 
@@ -176,7 +181,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--mute);outline:none}
   html,body{height:auto}
   header{position:sticky;top:0;z-index:20}
   .stage{flex:none;height:min(52vh,520px);padding:14px}
-  .meta{bottom:2px}
   aside{border-left:0}
   .insp{overflow:visible;padding:4px 16px 8px}
   .export{position:sticky;bottom:0;z-index:20;padding-inline:16px;box-shadow:0 -10px 30px #000a}
@@ -205,10 +209,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--mute);outline:none}
     <div class="stage" id="stage">
       <canvas id="cv" aria-label="Preview"></canvas>
       <div class="empty" id="empty" hidden></div>
-      <div class="meta" id="meta"></div>
       <div class="drop">Drop to add</div>
       <div class="busy" id="busy">Working…</div>
     </div>
+    <div class="metarow"><div class="meta" id="meta"></div><button class="clear" id="clear" hidden>Clear all</button></div>
     <div class="strip" id="strip"></div>
   </main>
 
@@ -1029,13 +1033,28 @@ const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ v: 3, t
 const hist = {}, fut = {};
 const snap = () => JSON.stringify({ o: O(), v: items().map(i => [i.z, i.px, i.py, i.label, !!i.man]) });
 let snapT = 0;
+// photos taken out by "Clear all", kept until the next change so Undo can bring them back
+let bin = null;
+function clearAll() {
+  const id = S.tool, n = items().length; if (!n) return;
+  bin = { id, items: S.items[id], sel: S.sel[id], hist: hist[id], fut: fut[id] };
+  S.items[id] = []; S.sel[id] = 0; hist[id] = []; fut[id] = []; snapT = 0;   // old steps hold the old photos' crops
+  renderAll(); $('#add')?.focus();
+  toast(`Cleared ${n} photo${n > 1 ? 's' : ''}.`, unclear);
+}
+function unclear() {
+  if (!bin) return; const b = bin; bin = null;
+  S.items[b.id] = b.items; S.sel[b.id] = b.sel; hist[b.id] = b.hist; fut[b.id] = b.fut; snapT = 0;
+  $('#toast').classList.remove('on', 'act'); renderAll();
+}
 function remember() {
+  if (bin) { bin = null; if ($('#toast').classList.contains('act')) $('#toast').classList.remove('on', 'act'); }
   const now = Date.now(); if (now - snapT < 600) { snapT = now; return; } snapT = now;
   (hist[S.tool] ||= []).push(snap()); if (hist[S.tool].length > 80) hist[S.tool].shift(); fut[S.tool] = []; undoUi();
 }
 function restore(s) { const d = JSON.parse(s); S.opt[S.tool] = d.o; items().forEach((it, i) => { if (d.v[i]) { [it.z, it.px, it.py, it.label, it.man] = d.v[i]; } }); }
-function undo(dir) { const a = dir > 0 ? fut : hist, b = dir > 0 ? hist : fut; const st = a[S.tool]; if (!st || !st.length) return; (b[S.tool] ||= []).push(snap()); restore(st.pop()); snapT = 0; renderAll(); persist(); }
-function undoUi() { $('#undo').disabled = !(hist[S.tool] || []).length; $('#redo').disabled = !(fut[S.tool] || []).length; }
+function undo(dir) { if (dir < 0 && bin?.id === S.tool) return unclear(); const a = dir > 0 ? fut : hist, b = dir > 0 ? hist : fut; const st = a[S.tool]; if (!st || !st.length) return; (b[S.tool] ||= []).push(snap()); restore(st.pop()); snapT = 0; renderAll(); persist(); }
+function undoUi() { $('#undo').disabled = !(hist[S.tool] || []).length && bin?.id !== S.tool; $('#redo').disabled = !(fut[S.tool] || []).length; }
 
 /* ---------- rendering ---------- */
 const cv = $('#cv'), ctx = cv.getContext('2d');
@@ -1049,10 +1068,10 @@ function paint() {
   if (t.id === 'featured' && O().auto) [cur(), ...its].forEach(look);
   const [W, H] = outSize(), cs = getComputedStyle(st);
   const narrow = matchMedia('(max-width:900px)').matches, pad = parseFloat(cs.paddingTop);
-  const aw = st.clientWidth - parseFloat(cs.paddingLeft) * 2, ah = (narrow ? Math.min(innerHeight * .52, 520) : st.clientHeight) - pad * 2 - 14;
+  const aw = st.clientWidth - parseFloat(cs.paddingLeft) * 2, ah = (narrow ? Math.min(innerHeight * .52, 520) : st.clientHeight) - pad * 2;
   const k = Math.min(aw / W, ah / H), dw = Math.max(40, Math.floor(W * k)), dh = Math.max(30, Math.floor(H * k)), dpr = Math.min(2, devicePixelRatio || 1);
   cv.style.width = dw + 'px'; cv.style.height = dh + 'px';
-  st.style.height = narrow ? (dh + pad * 2 + 18) + 'px' : '';
+  st.style.height = narrow ? (dh + pad * 2) + 'px' : '';
   if (cv.width !== Math.round(dw * dpr) || cv.height !== Math.round(dh * dpr)) { cv.width = Math.round(dw * dpr); cv.height = Math.round(dh * dpr); }
   ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); ctx.imageSmoothingQuality = 'high';
   ctx.clearRect(0, 0, W, H);
@@ -1079,6 +1098,7 @@ function renderStrip() {
     + (canAdd ? `<button class="add" id="add" aria-label="Add images"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>` : '')
     + (its.length > 1 ? `<div class="order"><button class="icon-btn" data-move="-1" aria-label="Move selected earlier" ${sel === 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 6-6 6 6 6"/></svg></button><button class="icon-btn" data-move="1" aria-label="Move selected later" ${sel === its.length - 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></div>` : '')
     + `<div class="note">${t.batch ? 'Each image is saved on its own, with its own crop.' : t.id === 'specs' ? 'Product photos are optional. On white works best.' : t.max ? `Up to ${t.max} image${t.max > 1 ? 's' : ''}. Paste works too.` : ''}</div>`;
+  $('#clear').hidden = its.length < 2;
 }
 function renderEmpty() {
   const t = tool();
@@ -1207,7 +1227,11 @@ async function copy() {
 function openSheet(h, p, body) { $('#sheet-h').textContent = h; $('#sheet-p').textContent = p; $('#sheet-body').innerHTML = body; $('#sheet').classList.add('on'); $('#sheet-x').focus(); }
 const closeSheet = () => $('#sheet').classList.remove('on');
 const busy = (on, msg) => { $('#busy').classList.toggle('on', on); if (msg) $('#busy').textContent = msg; else if (on) $('#busy').textContent = 'Working…'; };
-let tt; const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 3200); };
+let tt; const toast = (m, back) => {
+  const e = $('#toast'); e.textContent = m; e.classList.toggle('act', !!back); e.classList.add('on');
+  if (back) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = back; e.append(b); }
+  clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on', 'act'), back ? 8000 : 3200);
+};
 
 /* ---------- Google Drive ---------- */
 const DRIVE = 'Google Drive';
@@ -1310,7 +1334,7 @@ async function addFiles(files) {
   files = [...files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i.test(f.name || ''));
   if (!files.length) return;
   remember();
-  const t = tool(); let list = [...items()];
+  const t = tool(); let list;
   const got = [], n = files.length; let done = 0;
   const say = () => busy(true, n > 1 ? `Opening ${done + 1} of ${n}…` : 'Opening photo…'); if (n > 1 || files[0].size > 4e6) say();
   try {
@@ -1321,6 +1345,7 @@ async function addFiles(files) {
   } finally { busy(false); }
   const added = got.filter(Boolean);
   if (!added.length) return;
+  list = [...S.items[t.id]];   // read now: photos may have been cleared or removed while these opened
   if (t.id === 'compare') added.forEach((it, i) => it.label = 'Photo ' + 'ABCD'[(list.length + i) % 4]);
   list = t.max === 1 ? added.slice(-1) : list.concat(added);
   if (t.max && list.length > t.max) { toast(`Kept the last ${t.max}; this tool takes up to ${t.max}.`); list = list.slice(-t.max); }
@@ -1374,6 +1399,7 @@ $('#strip').addEventListener('click', e => {
   const m = e.target.closest('[data-move]'); if (m) { remember(); const a = items(), i = S.sel[S.tool], j = i + +m.dataset.move; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; S.sel[S.tool] = j; renderStrip(); renderExport(); draw(); return; }
   if (e.target.closest('#add')) $('#file').click();
 });
+$('#clear').addEventListener('click', clearAll);
 $('#strip').addEventListener('input', e => { const i = e.target.dataset.label; if (i == null) return; remember(); items()[+i].label = e.target.value; draw(); });
 $('#empty').addEventListener('click', e => { if (e.target.closest('[data-choose]')) $('#file').click(); });
 $('#file').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
