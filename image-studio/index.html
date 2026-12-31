@@ -7,7 +7,7 @@
 <link rel="icon" href="assets/ah-favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="assets/ah-favicon.png" sizes="270x270" type="image/png">
 <link rel="apple-touch-icon" href="assets/ah-favicon.png">
-<meta name="claude:search" content="A dark, studio-style image editor for Android Headlines that runs in the browser on phones, tablets and computers. It makes featured images with the AH logo, Editors' Choice badge or a centred leak watermark, resizes photos to every social size at once, adds headlines and tags, frames screenshots in drawn or uploaded phone frames, builds camera comparisons, review score cards with pros and cons, deal graphics and spec cards with a field for each spec (display, processor, RAM, storage, cameras, battery, charging, colours, price). Saves to a size target, to the device or to Google Drive. Similar to a lightweight Canva.">
+<meta name="claude:search" content="A dark, studio-style image editor for Android Headlines that runs in the browser on phones, tablets and computers. It makes featured images with the AH logo, Editors' Choice or CES badges or a centred leak watermark, resizes photos to every social size at once, adds headlines and tags, frames screenshots in drawn or uploaded phone frames, builds camera comparisons, review score cards with pros and cons, deal graphics and spec cards with a field for each spec (display, processor, RAM, storage, cameras, battery, charging, colours, price). Saves to a size target, to the device or to Google Drive. Similar to a lightweight Canva.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
@@ -83,6 +83,7 @@ aside{border-left:1px solid var(--line);background:var(--panel);display:flex;fle
 .lbl{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin-bottom:6px}
 .lbl b{color:var(--ink);font-weight:500}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:11px}
+.seg.three{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
 .seg button{border:0;background:none;color:var(--dim);border-radius:8px;min-height:38px;padding:4px 6px;font-size:13.5px;font-weight:500;line-height:1.15}
 .seg button[aria-pressed=true]{background:var(--raise);color:var(--ink);box-shadow:0 1px 0 #ffffff12 inset,0 1px 3px #0008}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -257,6 +258,8 @@ const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload
 const assetsReady = Promise.all([
   loadImg('assets/ah-icon.png').then(i => A.icon = i),
   loadImg('assets/editors-choice.png').then(i => A.ec = i),
+  loadImg('assets/ces-2027.png').then(i => A.ces = i),
+  loadImg('assets/ces-2027-award.png').then(i => A.cesaward = i),
   loadImg('assets/ah-logo-white.png').then(i => A.logo = i)
 ]).catch(() => {});
 const fontsReady = Promise.all(['500 40px Archivo','600 40px Archivo','700 40px Archivo','800 40px Archivo','900 40px Archivo','400 40px Roboto','500 40px Roboto','700 40px Roboto'].map(f => document.fonts.load(f))).catch(() => {});
@@ -289,7 +292,7 @@ function blurFill(c, it, W, H, dark) {
   c.fillStyle = `rgba(10,10,12,${dark})`; c.fillRect(0, 0, W, H); c.restore();
 }
 function mark(c, W, H, kind, pos, sizePct, op, margin) {
-  const img = kind === 'ec' ? A.ec : kind === 'logo' ? A.logo : A.icon;
+  const img = A[kind];
   if (!img) return;
   const w = W * sizePct / 100, h = w * img.height / img.width, m = margin ?? W * 0.0208;
   const col = pos % 3, row = Math.floor(pos / 3);
@@ -418,21 +421,22 @@ function vOf(it, o, toolId) {
   return it;
 }
 
+const CORNER = ['ec', 'ces', 'cesaward'];   // featured badges that sit top right
 const TOOLS = [
 {
   id: 'featured', name: 'Featured', title: 'Featured image',
-  blurb: 'Crops to the size you pick, 1600 × 900 by default, and adds the AH logo, the Editors’ Choice badge or the leak watermark. Drag the picture to choose what stays in frame.',
+  blurb: 'Crops to the size you pick, 1600 × 900 by default, and adds the AH logo, an Editors’ Choice or CES badge, or the leak watermark. Drag the picture to choose what stays in frame.',
   batch: true, pan: true, fmt: 'jpg', defName: 'Galaxy-S26-Ultra',
   empty: ['Drop photos for featured images', 'Add one or many. Each comes out 1600 × 900 with the AH mark, unless you pick another size.'],
   def: { canvas: 'wide', cw: 1600, ch: 900, badge: 'ah', ...TEXT_DEF },
   size: o => presetSize(o.canvas, o),
-  panel: o => sec('Size', sizeCards('canvas', PRESETS) + customSize(o, 'canvas')) + sec('Badge', seg('badge', [['ah', 'AH logo'], ['ec', 'Editors’ Choice'], ['leak', 'Leak'], ['none', 'None']]) + `<div class="hint">${o.badge === 'ec' ? 'Top right, sized to match the image.' : o.badge === 'ah' ? 'Bottom right, sized to match the image.' : o.badge === 'leak' ? 'AH logo in the center, 20% of the width at 25% opacity.' : 'No mark.'}</div>`) + textSec(o) + cropSec(),
+  panel: o => sec('Size', sizeCards('canvas', PRESETS) + customSize(o, 'canvas')) + sec('Badge', seg('badge', [['ah', 'AH logo'], ['ec', 'Editors’ Choice'], ['ces', 'CES'], ['cesaward', 'CES Awards'], ['leak', 'Leak'], ['none', 'None']]).replace('class="seg"', 'class="seg three"') + `<div class="hint">${CORNER.includes(o.badge) ? 'Top right, sized to match the image.' : o.badge === 'ah' ? 'Bottom right, sized to match the image.' : o.badge === 'leak' ? 'AH logo in the center, 20% of the width at 25% opacity.' : 'No mark.'}</div>`) + textSec(o) + cropSec(),
   draw(c, W, H, o, items, it) {
     c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); cover(c, it, 0, 0, W, H, vOf(it, o, 'featured'));
     overlay(c, W, H, o);
     if (o.badge === 'ah') mark(c, W, H, 'icon', 8, 160 / 19.2, 100, W * 40 / 1920);
     if (o.badge === 'leak') leakMark(c, W, H);
-    if (o.badge === 'ec') mark(c, W, H, 'ec', 2, 200 / 19.2, 100, W * 40 / 1920);
+    if (CORNER.includes(o.badge)) mark(c, W, H, o.badge, 2, o.badge !== 'ec' && W < H * 1.2 ? 17 : 200 / 19.2, 100, W * 40 / 1920);   // CES badges carry small text, so they grow on square and tall images
   },
   regions: (W, H, o, items, it) => [{ x: 0, y: 0, w: W, h: H, it, v: vOf(it, o, 'featured') }],
   samples: () => [asItem(samplePhoto(205), 'Sample photo'), asItem(samplePhoto(20, 1), 'Sample photo 2')]
