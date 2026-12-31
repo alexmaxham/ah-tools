@@ -7,7 +7,7 @@
 <link rel="icon" href="assets/ah-favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="assets/ah-favicon.png" sizes="270x270" type="image/png">
 <link rel="apple-touch-icon" href="assets/ah-favicon.png">
-<meta name="claude:search" content="A dark, studio-style image editor for Android Headlines that runs in the browser on phones, tablets and computers. It makes featured images with the AH logo, Editors' Choice or CES badges or a centred leak watermark, in every social size, adds headlines and tags, frames screenshots in drawn or uploaded phone frames, builds camera comparisons, review score cards with pros and cons, deal graphics and spec cards with a field for each spec (display, processor, RAM, storage, cameras, battery, charging, colours, price). Saves to a size target, to the device or to Google Drive. Similar to a lightweight Canva.">
+<meta name="claude:search" content="A dark, studio-style image editor for Android Headlines that runs in the browser on phones, tablets and computers. It makes featured images with the AH logo, Editors' Choice or CES badges or a centred leak watermark, in every social size, crops automatically around people and phones, adds headlines and tags, frames screenshots in drawn or uploaded phone frames, builds camera comparisons, review score cards with pros and cons, deal graphics and spec cards. Saves to a size target, to the device or to Google Drive. Similar to a lightweight Canva.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
@@ -409,17 +409,100 @@ const SAMPLE_SPECS = {
 // which crop a picture uses: Compare can share one across photos
 function vOf(it, o, toolId) {
   if (toolId === 'compare') return o.sync ? o : it;
+  if (toolId === 'featured' && !it.man) { it.z = 1; [it.px, it.py] = o.auto && it.subj ? autoFrame(it, ...presetSize(o.canvas, o)) : [.5, .5]; }
   return it;
 }
+
+/* ---------- auto crop: find people, faces and gadgets, then frame them ---------- */
+// The photo is read on this device. Only the detector itself is downloaded, on first use.
+const VISION = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0', MODELS = 'https://storage.googleapis.com/mediapipe-models/';
+let eyes = null;
+const loadEyes = () => eyes ||= (async () => {
+  const M = await import(VISION + '/vision_bundle.mjs'), F = await M.FilesetResolver.forVisionTasks(VISION + '/wasm');
+  const base = p => ({ modelAssetPath: MODELS + p, delegate: 'CPU' });
+  const [obj, face] = await Promise.all([
+    M.ObjectDetector.createFromOptions(F, { baseOptions: base('object_detector/efficientdet_lite2/int8/1/efficientdet_lite2.tflite'), scoreThreshold: .35, maxResults: 20, runningMode: 'IMAGE' }),
+    M.FaceDetector.createFromOptions(F, { baseOptions: base('face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite'), minDetectionConfidence: .5, runningMode: 'IMAGE' })]);
+  return { obj, face };
+})().catch(e => { eyes = null; throw e; });
+const GADGET = { 'cell phone': 'phone', laptop: 'laptop', tv: 'screen', remote: 'device', keyboard: 'keyboard', mouse: 'mouse', clock: 'watch', book: 'device' };
+const SCENERY = ['couch', 'chair', 'bed', 'dining table', 'potted plant', 'bench', 'sink', 'toilet', 'refrigerator', 'oven', 'microwave', 'toaster', 'traffic light', 'vase'];
+const small = (it, max) => { const k = Math.min(1, max / Math.max(it.w, it.h)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(it.w * k)); c.height = Math.max(1, Math.round(it.h * k)); c.getContext('2d', { willReadFrequently: true }).drawImage(it.img, 0, 0, c.width, c.height); return c; };
+// boxes are fractions of the photo: x0, y0, x1, y1, w = importance, key = must stay whole
+async function findSubjects(it) {
+  const wait = new Promise((_, no) => setTimeout(() => no(new Error('slow')), 30000)), { obj, face } = await Promise.race([loadEyes(), wait]);
+  const c = small(it, 1024), W = c.width, H = c.height;
+  const box = b => ({ x0: clamp(b.originX / W, 0, 1), y0: clamp(b.originY / H, 0, 1), x1: clamp((b.originX + b.width) / W, 0, 1), y1: clamp((b.originY + b.height) / H, 0, 1) });
+  const area = b => (b.x1 - b.x0) * (b.y1 - b.y0), main = l => { const top = Math.max(0, ...l.map(area)); return l.filter(b => area(b) > top * .2); };   // skip passers-by
+  const all = obj.detect(c).detections.map(d => ({ ...box(d.boundingBox), kind: d.categories[0].categoryName }));
+  const people = main(all.filter(b => b.kind === 'person')).map(b => ({ ...b, w: 1, name: 'person' }));
+  const faces = main(face.detect(c).detections.map(d => box(d.boundingBox))).map(b => ({ ...b, w: 4, key: true, name: 'face' }));
+  const gear = main(all.filter(b => GADGET[b.kind])).map(b => ({ ...b, w: 3, key: true, name: GADGET[b.kind] }));
+  const over = (p, g) => Math.max(0, Math.min(p.x1, g.x1) - Math.max(p.x0, g.x0)) * Math.max(0, Math.min(p.y1, g.y1) - Math.max(p.y0, g.y0));
+  const heads = people.filter(p => !gear.some(g => over(p, g) > area(p) * .25) && !faces.some(f => f.x0 < p.x1 && f.x1 > p.x0 && f.y0 < p.y1 && f.y1 > p.y0)).map(p => ({ ...p, y1: p.y0 + Math.min(p.y1 - p.y0, (p.x1 - p.x0) * .8), w: 2, key: true, name: 'head' }));
+  const rest = main(all.filter(b => b.kind !== 'person' && !GADGET[b.kind] && !SCENERY.includes(b.kind))).map(b => ({ ...b, w: 1.5, key: !people.length && !gear.length, name: b.kind }));
+  return [...faces, ...gear, ...heads, ...people, ...rest];
+}
+// nothing recognised: use the part of the photo with the most detail
+function busyArea(it) {
+  const c = small(it, 160), W = c.width, H = c.height, d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data, cols = new Float64Array(W), rows = new Float64Array(H);
+  const L = i => d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11;
+  for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) { const i = (y * W + x) * 4, g = Math.abs(L(i) - L(i - 4)) + Math.abs(L(i) - L(i - W * 4)); if (g > 14) { cols[x] += g; rows[y] += g; } }
+  const span = a => { const sum = a.reduce((p, q) => p + q, 0); if (!sum) return [0, 1]; let run = 0, lo = 0, hi = 1; a.forEach((v, i) => { const was = run / sum; run += v; if (was < .1 && run / sum >= .1) lo = i / a.length; if (was < .9 && run / sum >= .9) hi = (i + 1) / a.length; }); return [lo, hi]; };
+  const [x0, x1] = span(cols), [y0, y1] = span(rows); return [{ x0, y0, x1, y1, w: 1, key: true, name: '' }];
+}
+// where the crop window sits along one side: keep key subjects whole, then as much of the rest as fits
+function slide(list, a, b, len, want) {
+  if (len > .999) return .5;
+  const key = list.filter(s => s.key), lo = Math.min(...key.map(s => s[a])), hi = Math.max(...key.map(s => s[b])), mid = (lo + hi) / 2, gap = len * .05;
+  if (a === 'y0' && hi - lo > len) return clamp((lo - gap) / (1 - len), 0, 1);   // too tall to fit: keep the top, where cameras and faces are
+  let best = -1e9, at = .5;
+  for (let i = 0; i <= 400; i++) {
+    const p = i / 400, s = p * (1 - len), e = s + len; let sc = 0;
+    for (const t of list) {
+      const size = Math.max(1e-6, t[b] - t[a]); sc += t.w * Math.max(0, Math.min(e, t[b]) - Math.max(s, t[a])) / Math.min(size, len);
+      if (t.key && s <= Math.max(0, t[a] - gap) + 1e-6 && e >= Math.min(1, t[b] + gap) - 1e-6) sc += t.w; else if (t.key && s <= t[a] && e >= t[b]) sc += t.w * .8;
+    }
+    if (key.length) sc -= 1.5 * Math.abs(mid - (s + len * want)) / len;
+    if (sc > best + 1e-9) { best = sc; at = p; }
+  }
+  return at;
+}
+function autoFrame(it, W, H) {
+  const id = W / H; if (it.framed?.id === id) return it.framed.at;
+  const s = Math.max(W / it.w, H / it.h), people = it.subj.some(b => b.name === 'person' || b.name === 'face');
+  const at = [slide(it.subj, 'x0', 'x1', W / (it.w * s), .5), slide(it.subj, 'y0', 'y1', H / (it.h * s), people ? .45 : .5)];
+  it.framed = { id, at }; return at;
+}
+function look(it) {
+  return it.look ||= (async () => {
+    let list = []; it.weak = false;
+    try { list = await findSubjects(it); } catch (e) { it.weak = true; }
+    if (!list.some(b => b.key)) list = list.concat(busyArea(it));
+    it.subj = list; it.framed = null;
+    if (S.tool === 'featured') { if (it === cur()) cropNote(); draw(); }
+  })();
+}
+function cropNoteText(it, o) {
+  if (it.man) return 'You placed this one by hand.';
+  if (!o.auto) return 'Off. Photos are cropped from the center.';
+  if (it.sample) return 'Finds the people and phones in your photos and keeps them in the shot.';
+  if (!it.subj) return 'Finding the subject… The first photo takes a few seconds.';
+  const n = [...new Set(it.subj.filter(b => b.name && b.name !== 'head').map(b => b.name === 'face' ? 'person' : b.name))];
+  if (n.length) return `Framed around: ${n.join(', ')}.`;
+  return it.weak ? 'The photo finder could not load here, so this is an estimate. Drag to adjust.' : 'No person or phone found, so this is an estimate. Drag to adjust.';
+}
+function cropNote() { const n = $('#autonote'), it = cur(); if (n && it) { n.textContent = cropNoteText(it, O()); $('#autoagain').hidden = !(it.man && O().auto); } }
+function byHand(it) { if (S.tool === 'featured' && it && !it.man) { it.man = true; cropNote(); } }
 
 const CES = ['ces', 'cesaward'];
 const TOOLS = [
 {
   id: 'featured', name: 'Featured', title: 'Featured image',
-  blurb: 'Crops to the size you pick, 1600 × 900 by default, and adds the AH logo, an Editors’ Choice or CES badge, or the leak watermark. Drag the picture to choose what stays in frame.',
+  blurb: 'Crops to the size you pick, 1600 × 900 by default, and adds the AH logo, an Editors’ Choice or CES badge, or the leak watermark. Auto crop keeps people and phones in the shot, and you can drag the picture to change it.',
   batch: true, pan: true, fmt: 'jpg', defName: 'Galaxy-S26-Ultra',
   empty: ['Drop photos for featured images', 'Add one or many. Each comes out 1600 × 900 with the AH mark, unless you pick another size.'],
-  def: { canvas: 'wide', cw: 1600, ch: 900, badge: 'ah', ...TEXT_DEF },
+  def: { canvas: 'wide', cw: 1600, ch: 900, badge: 'ah', auto: true, ...TEXT_DEF },
   size: o => presetSize(o.canvas, o),
   panel: o => sec('Size', sizeCards('canvas', PRESETS) + customSize(o, 'canvas')) + sec('Badge', seg('badge', [['ah', 'AH logo'], ['ec', 'Editors’ Choice'], ['ces', 'CES'], ['cesaward', 'CES Awards'], ['leak', 'Leak'], ['none', 'None']]).replace('class="seg"', 'class="seg three"') + `<div class="hint">${o.badge === 'ec' ? 'Top right, sized to match the image.' : o.badge === 'ah' || CES.includes(o.badge) ? 'Bottom right, sized to match the image.' : o.badge === 'leak' ? 'AH logo in the center, 20% of the width at 25% opacity.' : 'No mark.'}</div>`) + textSec(o) + cropSec(),
   draw(c, W, H, o, items, it) {
@@ -942,7 +1025,8 @@ const swatches = (k, list, customKey) => `<div class="swatches">${list.map(([v, 
 const textSec = o => sec('Text <small>optional</small>', `<div class="lbl">Headline</div><input type="text" data-k="txt" value="${esc(o.txt)}" placeholder="e.g. Galaxy S26 Ultra review"><div class="row"><div class="lbl">Tag</div><input type="text" data-k="tag" value="${esc(o.tag)}" placeholder="e.g. Exclusive, Leak, Deal"></div>` + ((o.txt || o.tag) ? `<div class="row">${seg('tstyle', [['fade', 'Dark fade'], ['bar', 'Red bar'], ['plain', 'Plain']])}</div><div class="row">${seg('tpos', [['top', 'Top'], ['bottom', 'Bottom']])}</div>${range('tsize', 'Text size', 3, 11, .5, '')}` : ''));
 function cropSec() {
   const v = view(); if (!v) return '';
-  return sec('Crop', `<div class="lbl"><label for="zoom">Zoom</label><b id="zv">${Math.round(v.z * 100)}%</b></div><input type="range" id="zoom" min="1" max="4" step="0.01" value="${v.z}"><div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="recenter">Re-centre</button><span class="hint" style="margin:0;align-self:center">Drag the preview to move. Pinch or scroll to zoom.</span></div>`);
+  const auto = S.tool === 'featured' ? `${tog('auto', 'Auto crop')}<div class="hint" id="autonote" aria-live="polite" style="margin-bottom:12px">${esc(cropNoteText(cur(), O()))}</div>` : '';
+  return sec('Crop', auto + `<div class="lbl"><label for="zoom">Zoom</label><b id="zv">${Math.round(v.z * 100)}%</b></div><input type="range" id="zoom" min="1" max="4" step="0.01" value="${v.z}"><div class="row" style="display:flex;gap:8px;flex-wrap:wrap">${auto ? `<button class="ghost" id="autoagain" ${cur().man && O().auto ? '' : 'hidden'}>Auto crop again</button>` : ''}<button class="ghost" id="recenter">Re-centre</button><span class="hint" style="margin:0;align-self:center">Drag the preview to move. Pinch or scroll to zoom.</span></div>`);
 }
 function presetSec() {
   const list = S.presets[S.tool] || [];
@@ -961,13 +1045,13 @@ function view() { const t = tool(); if (!t.pan || !items().length) return null; 
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ v: 2, tool: S.tool, opt: S.opt, names: S.names, fmts: S.fmts, targets: S.targets, presets: S.presets, drive: S.drive })); } catch (e) {} };
 
 const hist = {}, fut = {};
-const snap = () => JSON.stringify({ o: O(), v: items().map(i => [i.z, i.px, i.py, i.label]) });
+const snap = () => JSON.stringify({ o: O(), v: items().map(i => [i.z, i.px, i.py, i.label, !!i.man]) });
 let snapT = 0;
 function remember() {
   const now = Date.now(); if (now - snapT < 600) { snapT = now; return; } snapT = now;
   (hist[S.tool] ||= []).push(snap()); if (hist[S.tool].length > 80) hist[S.tool].shift(); fut[S.tool] = []; undoUi();
 }
-function restore(s) { const d = JSON.parse(s); S.opt[S.tool] = d.o; items().forEach((it, i) => { if (d.v[i]) { [it.z, it.px, it.py, it.label] = d.v[i]; } }); }
+function restore(s) { const d = JSON.parse(s); S.opt[S.tool] = d.o; items().forEach((it, i) => { if (d.v[i]) { [it.z, it.px, it.py, it.label, it.man] = d.v[i]; } }); }
 function undo(dir) { const a = dir > 0 ? fut : hist, b = dir > 0 ? hist : fut; const st = a[S.tool]; if (!st || !st.length) return; (b[S.tool] ||= []).push(snap()); restore(st.pop()); snapT = 0; renderAll(); persist(); }
 function undoUi() { $('#undo').disabled = !(hist[S.tool] || []).length; $('#redo').disabled = !(fut[S.tool] || []).length; }
 
@@ -980,6 +1064,7 @@ function paint() {
   const t = tool(), its = items(), has = hasContent(), st = $('#stage');
   $('#empty').hidden = has; cv.style.display = has ? '' : 'none';
   if (!has) { $('#meta').innerHTML = ''; st.style.height = ''; $('#est').textContent = ''; return; }
+  if (t.id === 'featured' && O().auto) its.forEach(i => { if (!i.sample) look(i); });
   const [W, H] = outSize(), cs = getComputedStyle(st);
   const narrow = matchMedia('(max-width:900px)').matches, pad = parseFloat(cs.paddingTop);
   const aw = st.clientWidth - parseFloat(cs.paddingLeft) * 2, ah = (narrow ? Math.min(innerHeight * .52, 520) : st.clientHeight) - pad * 2 - 14;
@@ -1058,6 +1143,7 @@ function jobs() {
 function outName() { const ns = jobs().map(j => j.name); $('#outname').textContent = !ns.length ? '' : ns.length > 1 ? `${ns.length} files in one ZIP: ${ns[0]}, …` : ns[0]; }
 async function renderJob(j) {
   await Promise.all([assetsReady, fontsReady]);
+  if (j.o.auto && j.it?.look) await j.it.look;
   const t = tool(), [W, H] = t.size(j.o, items()), c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
   if ($('#fmt').value === 'jpg') { x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); }
@@ -1237,7 +1323,8 @@ $('#insp').addEventListener('click', e => {
   const pr = e.target.closest('[data-preset]'); if (pr) { const p = (S.presets[S.tool] || [])[+pr.dataset.preset]; if (p) { remember(); S.opt[S.tool] = Object.assign(JSON.parse(JSON.stringify(tool().def)), JSON.parse(JSON.stringify(p.o))); persist(); renderPanel(); renderExport(); draw(); toast('Applied ' + p.name); } return; }
   const dp = e.target.closest('[data-delpreset]'); if (dp) { (S.presets[S.tool] || []).splice(+dp.dataset.delpreset, 1); persist(); renderPanel(); return; }
   if (e.target.closest('#psave')) { savePreset(); return; }
-  if (e.target.closest('#recenter')) { remember(); const v = view(); if (v) { v.z = 1; v.px = v.py = .5; } renderPanel(); draw(); }
+  if (e.target.closest('#recenter')) { remember(); const v = view(); if (v) { byHand(cur()); v.z = 1; v.px = v.py = .5; } renderPanel(); draw(); return; }
+  if (e.target.closest('#autoagain')) { remember(); cur().man = false; draw(); vOf(cur(), O(), 'featured'); renderPanel(); }
 });
 function savePreset() {
   const inp = $('#pname'), name = inp.value.trim(); if (!name) { inp.focus(); toast('Give the setup a name first.'); return; }
@@ -1249,7 +1336,7 @@ $('#insp').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.
 $('#insp').addEventListener('input', e => {
   const el = e.target;
   if (el.id === 'pname') return;
-  if (el.id === 'zoom') { remember(); const v = view(); if (v) v.z = +el.value; $('#zv').textContent = Math.round(el.value * 100) + '%'; draw(); return; }
+  if (el.id === 'zoom') { remember(); const v = view(); byHand(cur()); if (v) v.z = +el.value; $('#zv').textContent = Math.round(el.value * 100) + '%'; draw(); return; }
   if (el.dataset.spec) { remember(); specOf(O(), el.dataset.spec)[el.dataset.side] = el.value; persist(); draw(); return; }
   if (el.dataset.color) { remember(); O()[el.dataset.ck] = el.value; O()[el.dataset.color] = 'custom'; persist(); draw(); return; }
   const k = el.dataset.k; if (!k) return; remember();
@@ -1308,11 +1395,12 @@ const ptrs = new Map(); let drag = null;
 function toOut(e) { const r = cv.getBoundingClientRect(), [W, H] = outSize(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; }
 function regionAt(x, y) { const t = tool(), [W, H] = outSize(); if (!t.pan || !items().length) return null; return t.regions(W, H, O(), items(), cur()).find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) || null; }
 function panBy(rg, dx, dy) {
+  byHand(rg.it);
   const v = rg.v, it = rg.it, w = rg.cw || rg.w, h = rg.ch || rg.h;
   const s = Math.max(w / it.w, h / it.h) * v.z, ex = w - it.w * s, ey = h - it.h * s;
   if (ex < -0.5) v.px = clamp(v.px + dx / ex, 0, 1); if (ey < -0.5) v.py = clamp(v.py + dy / ey, 0, 1);
 }
-function zoomBy(rg, f) { const v = rg.v; v.z = clamp(v.z * f, 1, 4); const z = $('#zoom'); if (z) { z.value = v.z; $('#zv').textContent = Math.round(v.z * 100) + '%'; } }
+function zoomBy(rg, f) { byHand(rg.it); const v = rg.v; v.z = clamp(v.z * f, 1, 4); const z = $('#zoom'); if (z) { z.value = v.z; $('#zv').textContent = Math.round(v.z * 100) + '%'; } }
 cv.addEventListener('pointerdown', e => {
   const [x, y] = toOut(e), rg = regionAt(x, y); if (!rg) return;
   cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [x, y]); remember();
@@ -1328,7 +1416,7 @@ cv.addEventListener('pointermove', e => {
 const up = e => { ptrs.delete(e.pointerId); if (!ptrs.size) drag = null; else if (drag) { drag.last = [...ptrs.values()][0]; drag.dist = 0; } };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { const [x, y] = toOut(e), rg = regionAt(x, y); if (!rg) return; e.preventDefault(); remember(); zoomBy(rg, Math.exp(-e.deltaY * .0015)); draw(); }, { passive: false });
-cv.addEventListener('dblclick', e => { const [x, y] = toOut(e), rg = regionAt(x, y); if (!rg) return; remember(); rg.v.z = 1; rg.v.px = rg.v.py = .5; renderPanel(); draw(); });
+cv.addEventListener('dblclick', e => { const [x, y] = toOut(e), rg = regionAt(x, y); if (!rg) return; remember(); byHand(rg.it); rg.v.z = 1; rg.v.px = rg.v.py = .5; renderPanel(); draw(); });
 
 /* ---------- start ---------- */
 try {

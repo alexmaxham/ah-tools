@@ -2,7 +2,7 @@
 
 Browser tools for Android Headlines. They run on phones, tablets and computers, and images never leave the device.
 
-- [Image Studio](image-studio/): featured images in every size, screenshot frames, photo comparisons, spec cards, review score cards and deal graphics.
+- [Image Studio](image-studio/): featured images in every size with auto crop around people and phones, screenshot frames, photo comparisons, spec cards, review score cards and deal graphics.
 - [Deal Helper](deal-helper/): cleans product links, adds the Amazon affiliate tag, and drafts headlines, a social post and the article intro. Opens the deal image in Image Studio with the details filled in.
 - [Embargo Clock](embargo/): embargo and launch times across time zones, with live countdowns, calendar files and share links.
 - [Category & Tag Links](links/): every Android Headlines category, plus tags with 20 or more articles, from A to Z. `links/terms.json` is the saved list; the page loads the current one from the site when it opens.
