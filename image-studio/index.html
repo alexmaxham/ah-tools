@@ -363,7 +363,8 @@ const ICON = {
 };
 const TEXT_DEF = { txt: '', tag: '', tstyle: 'fade', tpos: 'bottom', tsize: 6 };
 const SPEC_FIELDS = [['display', 'Display'], ['cover', 'Cover display'], ['processor', 'Processor'], ['ram', 'RAM'], ['storage', 'Storage'], ['cameras', 'Cameras'], ['battery', 'Battery'], ['charging', 'Charging'], ['colors', 'Colors'], ['price', 'Price']];
-const SAMPLE_SPECS = {
+// the examples these cards used to open with, kept only to clear them from saved settings
+const OLD_SPECS = {
   display: { a: '6.9-inch AMOLED, 120Hz', b: '6.8-inch OLED, 120Hz', win: '' },
   processor: { a: 'Snapdragon 8 Elite', b: 'Tensor G6', win: '' },
   ram: { a: '12GB', b: '16GB', win: 'b' },
@@ -470,7 +471,7 @@ const TOOLS = [
 {
   id: 'featured', name: 'Featured', title: 'Featured image',
   blurb: 'Crops to the size you pick, 1600 × 900 by default, and adds the AH logo, an Editors’ Choice or CES badge, or the leak watermark. Auto crop keeps people and phones in the shot, and you can drag the picture to change it.',
-  batch: true, pan: true, fmt: 'jpg', defName: 'Galaxy-S26-Ultra',
+  batch: true, pan: true, fmt: 'jpg', defName: '', base: 'featured-image',
   empty: ['Drop photos for featured images', 'Add one or many. Each comes out 1600 × 900 with the AH mark, unless you pick another size.'],
   def: { canvas: 'wide', cw: 1600, ch: 900, badge: 'ah', auto: true, ...TEXT_DEF },
   size: o => presetSize(o.canvas, o),
@@ -598,10 +599,10 @@ const TOOLS = [
   blurb: 'A branded spec sheet for reviews and versus posts. Fill in the specs you want; empty ones are left off. Tap A or B to mark the better value in red.',
   batch: false, pan: false, fmt: 'png', defName: '', max: 2, noImg: true,
   empty: ['', ''],
-  def: { mode: 'vs', a: 'Galaxy S26 Ultra', b: 'Pixel 11 Pro', title: '', specs: SAMPLE_SPECS, canvas: 'wide', theme: 'ink', cut: true },
+  def: { mode: 'vs', a: '', b: '', title: '', specs: {}, canvas: 'wide', theme: 'ink', cut: true },
   size: o => presetSize(o.canvas, o),
-  panel: o => sec('Phones', seg('mode', [['vs', 'Versus'], ['single', 'One phone']]) + `<div class="${o.mode === 'vs' ? 'pair ' : ''}row"><div><div class="lbl">${o.mode === 'vs' ? 'Phone A' : 'Phone'}</div><input type="text" data-k="a" value="${esc(o.a)}"></div>${o.mode === 'vs' ? `<div><div class="lbl">Phone B</div><input type="text" data-k="b" value="${esc(o.b)}"></div>` : ''}</div><div class="row"><div class="lbl">Title <span>optional</span></div><input type="text" data-k="title" value="${esc(o.title)}" placeholder="${esc(o.mode === 'vs' ? o.a + ' vs ' + o.b : o.a + ' specs')}"></div><div class="hint">Add a product photo for each phone in the strip below (optional, ${o.mode === 'vs' ? 'A then B' : 'one'}).</div>`)
-    + sec('Specs <small>Leave a spec empty to hide it</small>', SPEC_FIELDS.map(([k, l]) => { const v = specOf(o, k); return `<div class="spec"><div class="spec-h"><label for="sp-${k}-a">${l}${k === 'cover' ? ' <small style="font-weight:400;opacity:.65">foldables only</small>' : ''}</label>${o.mode === 'vs' ? `<div class="win" role="group" aria-label="Better ${l}"><span>Better</span><button data-win="${k}" data-v="a" aria-pressed="${v.win === 'a'}">A</button><button data-win="${k}" data-v="b" aria-pressed="${v.win === 'b'}">B</button></div>` : ''}</div><div class="${o.mode === 'vs' ? 'pair' : ''}"><input type="text" id="sp-${k}-a" data-spec="${k}" data-side="a" value="${esc(v.a)}" placeholder="${o.mode === 'vs' ? esc(o.a || 'Phone A') : ''}" aria-label="${l}${o.mode === 'vs' ? ', ' + esc(o.a || 'phone A') : ''}">${o.mode === 'vs' ? `<input type="text" id="sp-${k}-b" data-spec="${k}" data-side="b" value="${esc(v.b)}" placeholder="${esc(o.b || 'Phone B')}" aria-label="${l}, ${esc(o.b || 'phone B')}">` : ''}</div></div>`; }).join('') + '<div class="hint">The specs filled in now are samples to show the layout. Replace them with the real ones.</div>')
+  panel: o => sec('Phones', seg('mode', [['vs', 'Versus'], ['single', 'One phone']]) + `<div class="${o.mode === 'vs' ? 'pair ' : ''}row"><div><div class="lbl">${o.mode === 'vs' ? 'Phone A' : 'Phone'}</div><input type="text" data-k="a" value="${esc(o.a)}" placeholder="e.g. Galaxy S26 Ultra"></div>${o.mode === 'vs' ? `<div><div class="lbl">Phone B</div><input type="text" data-k="b" value="${esc(o.b)}" placeholder="e.g. Pixel 11 Pro"></div>` : ''}</div><div class="row"><div class="lbl">Title <span>optional</span></div><input type="text" data-k="title" value="${esc(o.title)}" placeholder="${esc(autoTitle('specs', o))}"></div><div class="hint">Add a product photo for each phone in the strip below (optional, ${o.mode === 'vs' ? 'A then B' : 'one'}).</div>`)
+    + sec('Specs <small>Leave a spec empty to hide it</small>', SPEC_FIELDS.map(([k, l]) => { const v = specOf(o, k); return `<div class="spec"><div class="spec-h"><label for="sp-${k}-a">${l}${k === 'cover' ? ' <small style="font-weight:400;opacity:.65">foldables only</small>' : ''}</label>${o.mode === 'vs' ? `<div class="win" role="group" aria-label="Better ${l}"><span>Better</span><button data-win="${k}" data-v="a" aria-pressed="${v.win === 'a'}">A</button><button data-win="${k}" data-v="b" aria-pressed="${v.win === 'b'}">B</button></div>` : ''}</div><div class="${o.mode === 'vs' ? 'pair' : ''}"><input type="text" id="sp-${k}-a" data-spec="${k}" data-side="a" value="${esc(v.a)}" placeholder="${o.mode === 'vs' ? esc(o.a || 'Phone A') : ''}" aria-label="${l}${o.mode === 'vs' ? ', ' + esc(o.a || 'phone A') : ''}">${o.mode === 'vs' ? `<input type="text" id="sp-${k}-b" data-spec="${k}" data-side="b" value="${esc(v.b)}" placeholder="${esc(o.b || 'Phone B')}" aria-label="${l}, ${esc(o.b || 'phone B')}">` : ''}</div></div>`; }).join(''))
     + sec('Look', seg('theme', [['ink', 'Ink'], ['paper', 'Paper']]) + `<div class="row">${tog('cut', 'Remove white behind product photos')}</div><div class="row">${sizeCards('canvas', pick('wide', 'yt', 'featured', 'portrait', 'square'))}</div>`),
   draw(c, W, H, o, items) { drawSpecs(c, W, H, o, items); },
   regions: () => []
@@ -611,13 +612,13 @@ const TOOLS = [
   blurb: 'The verdict graphic for reviews: score, pros and cons, and the Editors\u2019 Choice badge when it earns one.',
   batch: false, pan: false, fmt: 'png', defName: '', max: 1, noImg: true,
   empty: ['', ''],
-  def: { product: 'Galaxy S26 Ultra', title: '', score: 9, ec: true, verdict: 'The most complete Android phone you can buy, as long as the price doesn\u2019t scare you off.', pros: 'Excellent 200MP main camera\nBright, smooth 6.9-inch display\nSeven years of updates\nBuilt-in S Pen', cons: 'Very expensive\n45W charging is slow for the price\nHeavy and tall', canvas: 'wide', theme: 'ink', cut: true },
+  def: { product: '', title: '', score: 0, ec: false, verdict: '', pros: '', cons: '', canvas: 'wide', theme: 'ink', cut: true },
   size: o => presetSize(o.canvas, o),
-  panel: o => sec('Product', `<div class="lbl">Product</div><input type="text" data-k="product" value="${esc(o.product)}"><div class="row"><div class="lbl">Title <span>optional</span></div><input type="text" data-k="title" value="${esc(o.title)}" placeholder="${esc((o.product || 'Product') + ' review')}"></div><div class="hint">Add a product photo in the strip below (optional).</div>`)
+  panel: o => sec('Product', `<div class="lbl">Product</div><input type="text" data-k="product" value="${esc(o.product)}" placeholder="e.g. Galaxy S26 Ultra"><div class="row"><div class="lbl">Title <span>optional</span></div><input type="text" data-k="title" value="${esc(o.title)}" placeholder="${esc(autoTitle('review', o))}"></div><div class="hint">Add a product photo in the strip below (optional).</div>`)
     + sec('Score', range('score', 'Score', 0, 10, .5, '/10') + `<div class="row">${tog('ec', 'Editors\u2019 Choice badge')}</div>`)
-    + sec('Verdict', `<textarea data-k="verdict" aria-label="Verdict" style="min-height:96px;font:15px/1.45 Roboto,sans-serif">${esc(o.verdict)}</textarea>`)
-    + sec('Pros <small>one per line</small>', `<textarea data-k="pros" aria-label="Pros" style="min-height:130px;font:15px/1.45 Roboto,sans-serif">${esc(o.pros)}</textarea>`)
-    + sec('Cons <small>one per line</small>', `<textarea data-k="cons" aria-label="Cons" style="min-height:110px;font:15px/1.45 Roboto,sans-serif">${esc(o.cons)}</textarea><div class="hint">The score, verdict, pros and cons filled in now are samples. Replace them with the real review.</div>`)
+    + sec('Verdict', `<textarea data-k="verdict" aria-label="Verdict" placeholder="One or two sentences that sum up the review" style="min-height:96px;font:15px/1.45 Roboto,sans-serif">${esc(o.verdict)}</textarea>`)
+    + sec('Pros <small>one per line</small>', `<textarea data-k="pros" aria-label="Pros" placeholder="e.g. Bright, smooth display" style="min-height:130px;font:15px/1.45 Roboto,sans-serif">${esc(o.pros)}</textarea>`)
+    + sec('Cons <small>one per line</small>', `<textarea data-k="cons" aria-label="Cons" placeholder="e.g. Slow charging" style="min-height:110px;font:15px/1.45 Roboto,sans-serif">${esc(o.cons)}</textarea>`)
     + sec('Look', seg('theme', [['ink', 'Ink'], ['paper', 'Paper']]) + `<div class="row">${tog('cut', 'Remove white behind the product photo')}</div><div class="row">${sizeCards('canvas', pick('wide', 'yt', 'featured', 'portrait', 'square'))}</div>`),
   draw(c, W, H, o, items) { drawReview(c, W, H, o, items); },
   regions: () => []
@@ -627,12 +628,11 @@ const TOOLS = [
   blurb: 'The AH social deal graphic: product on paper, ink panel, red price block.',
   batch: false, pan: false, fmt: 'png', defName: '', max: 1,
   empty: ['Drop a product press image', 'A product shot on white works best: the white background is removed for you.'],
-  def: { canvas: 'wide', brand: 'SAMSUNG', model: 'Galaxy A57', price: '349.99', was: '449.99', cur: '$', cut: true, pscale: 100, py2: 0 },
+  def: { canvas: 'wide', brand: '', model: '', price: '', was: '', cur: '$', cut: true, pscale: 100, py2: 0 },
   size: o => { const p = DEAL_SIZES.find(p => p[0] === o.canvas) || DEAL_SIZES[0]; return [p[2], p[3]]; },
   panel: o => {
-    const p = +o.price, w = +o.was, save = w - p;
-    return sec('Product', `<div class="lbl">Brand</div><input type="text" data-k="brand" value="${esc(o.brand)}"><div class="row"><div class="lbl">Model</div><input type="text" data-k="model" value="${esc(o.model)}"></div>`)
-      + sec('Price', `<div class="pair"><div><div class="lbl">Deal price</div><input type="text" inputmode="decimal" data-k="price" value="${esc(o.price)}"></div><div><div class="lbl">Was</div><input type="text" inputmode="decimal" data-k="was" value="${esc(o.was)}"></div></div><div class="row">${seg('cur', [['$', '$'], ['£', '£'], ['€', '€']])}</div><div class="hint" id="savehint">${save > 0 ? `Saves ${money(save, o.cur)}, ${Math.round(save / w * 100)}% off.` : 'The deal price should be lower than the original.'}</div>`)
+    return sec('Product', `<div class="lbl">Brand</div><input type="text" data-k="brand" value="${esc(o.brand)}" placeholder="e.g. Samsung"><div class="row"><div class="lbl">Model</div><input type="text" data-k="model" value="${esc(o.model)}" placeholder="e.g. Galaxy A57"></div>`)
+      + sec('Price', `<div class="pair"><div><div class="lbl">Deal price</div><input type="text" inputmode="decimal" data-k="price" value="${esc(o.price)}" placeholder="0.00"></div><div><div class="lbl">Was</div><input type="text" inputmode="decimal" data-k="was" value="${esc(o.was)}" placeholder="0.00"></div></div><div class="row">${seg('cur', [['$', '$'], ['£', '£'], ['€', '€']])}</div><div class="hint" id="savehint">${saveHint(o)}</div>`)
       + sec('Product image', tog('cut', 'Remove white background') + range('pscale', 'Product size', 50, 130, 1, '%') + range('py2', 'Move up or down', -20, 20, 1, ''))
       + sec('Size', sizeCards('canvas', DEAL_SIZES));
   },
@@ -640,7 +640,9 @@ const TOOLS = [
   regions: () => []
 }
 ];
+const saveHint = o => { const w = +o.was, d = w - o.price; return !o.price || !o.was ? 'Enter both prices to show the saving.' : d > 0 ? `Saves ${money(d, o.cur)}, ${Math.round(d / w * 100)}% off.` : 'The deal price should be lower than the original.'; };
 const T = id => TOOLS.find(t => t.id === id);
+const autoTitle = (id, o) => id === 'review' ? `${o.product || 'Product'} review` : o.mode === 'vs' ? `${o.a || 'Phone A'} vs ${o.b || 'Phone B'}` : `${o.a || 'Phone'} specs`;
 
 /* ---------- framer, specs and deal drawing ---------- */
 function drawBg(c, W, H, o, first) {
@@ -729,16 +731,20 @@ function drawDeal(c, o, it) {
   let fs = 170; const model = o.model || ''; c.font = `800 ${fs}px Archivo, sans-serif`;
   while (spacedW(c, model, -4) > R - X && fs > 70) { fs -= 4; c.font = `800 ${fs}px Archivo, sans-serif`; }
   c.fillStyle = '#fff'; spaced(c, model, X, 690, -4);
+  if (o.price) {
   const price = money(o.price, o.cur); c.font = '900 270px Archivo, sans-serif'; let pf = 270;
   while (c.measureText(price).width + 140 > R - X && pf > 120) { pf -= 6; c.font = `900 ${pf}px Archivo, sans-serif`; }
   const tw = c.measureText(price).width, y0 = 790, y1 = 1110, sl = (y1 - y0) * .176;
   c.fillStyle = RED; c.beginPath(); c.moveTo(X + sl, y0); c.lineTo(X + tw + 140 + sl, y0); c.lineTo(X + tw + 140, y1); c.lineTo(X, y1); c.closePath(); c.fill();
   c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(price, X + (tw + 140 + sl) / 2, y0 + (y1 - y0) / 2 + pf * .36);
-  const was = 'Was ' + money(o.was, o.cur), save = 'Save ' + money(Math.max(0, o.was - o.price), o.cur);
+  }
+  if (o.was) {
+  const was = 'Was ' + money(o.was, o.cur), save = o.price && +o.was > +o.price ? 'Save ' + money(o.was - o.price, o.cur) : '';
   c.textAlign = 'left'; c.font = '500 64px Roboto, sans-serif'; c.fillStyle = '#8C8C8F'; c.fillText(was, X, 1235);
   const ww = c.measureText(was).width; c.fillRect(X, 1235 - 22, ww, 5);
-  c.fillStyle = RED; c.beginPath(); c.arc(X + ww + 44, 1235 - 22, 9, 0, 7); c.fill();
+  if (save) { c.fillStyle = RED; c.beginPath(); c.arc(X + ww + 44, 1235 - 22, 9, 0, 7); c.fill(); }
   c.font = '700 64px Roboto, sans-serif'; c.fillStyle = '#fff'; c.fillText(save, X + ww + 88, 1235);
+  }
   if (A.icon) { const lw = 230, lh = lw * A.icon.height / A.icon.width; c.drawImage(A.icon, R - lw, H - 150 - lh, lw, lh); }   // red AH mark, bottom right
 }
 function specOf(o, k) { const sp = (o.specs ||= {}); return sp[k] ||= { a: '', b: '', win: '' }; }
@@ -824,7 +830,7 @@ function drawReview(c, W, H, o, items) {
   const u = Math.min(W, H) / 1080, pad = Math.max(56 * u, W * .045), wide = W / H > 1.25;
   c.fillStyle = dark ? INK : PAPER; c.fillRect(0, 0, W, H);
   if (dark) { const g = c.createRadialGradient(W * .15, H, 0, W * .15, H, W * .7); g.addColorStop(0, 'rgba(230,35,42,.2)'); g.addColorStop(1, 'rgba(230,35,42,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
-  const top = cardHeader(c, W, (o.title || '').trim() || `${o.product || 'Product'} review`, fg, u, pad) + 40 * u;
+  const top = cardHeader(c, W, (o.title || '').trim() || autoTitle('review', o), fg, u, pad) + 40 * u;
 
   // verdict band at the bottom
   const vt = (o.verdict || '').trim(); let vb = 0, vl = [], vfs = 28 * u;
@@ -862,7 +868,7 @@ function drawReview(c, W, H, o, items) {
   if (sc > 0) { c.strokeStyle = RED; c.beginPath(); c.arc(cx, cy, r - lw / 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sc / 10); c.stroke(); }
   c.lineCap = 'butt';
   c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-  c.font = `900 ${r * .74}px Archivo, sans-serif`; c.fillText(Number.isInteger(sc) ? String(sc) : sc.toFixed(1), cx, cy + r * .2);
+  c.font = `900 ${r * .74}px Archivo, sans-serif`; c.fillText(!sc ? '–' : Number.isInteger(sc) ? String(sc) : sc.toFixed(1), cx, cy + r * .2);
   c.fillStyle = dim; c.font = `800 ${r * .14}px Archivo, sans-serif`; const ot = 'OUT OF 10', og = r * .02; spaced(c, ot, cx - spacedW(c, ot, og) / 2 + c.measureText('O').width / 2, cy + r * .48, og);
   if (ecOn) { const eh = r * 1.9, ew = eh * ecR; c.drawImage(A.ec, cx + r + 28 * u, cy - eh / 2, ew, eh); }
 
@@ -898,7 +904,7 @@ function drawSpecs(c, W, H, o, items) {
   const vs = o.mode === 'vs', u = Math.min(W, H) / 1080, pad = Math.max(56 * u, W * .045);
   c.fillStyle = dark ? INK : PAPER; c.fillRect(0, 0, W, H);
   if (dark) { const g = c.createRadialGradient(W * .85, 0, 0, W * .85, 0, W * .7); g.addColorStop(0, 'rgba(230,35,42,.22)'); g.addColorStop(1, 'rgba(230,35,42,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
-  const title = (o.title || '').trim() || (vs ? `${o.a} vs ${o.b}` : `${o.a} specs`);
+  const title = (o.title || '').trim() || autoTitle('specs', o);
   const logoW = 104 * u, room = W - pad * 2 - logoW - 40 * u;   // the red AH mark on both designs
   const T = fitTitle(c, title, room, 2, 58 * u, 24 * u, 800), tfs = T.fs, tlh = tfs * 1.08;
   c.fillStyle = fg; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
@@ -919,7 +925,7 @@ function drawSpecs(c, W, H, o, items) {
   });
   if (vs) {
     const labW = cw * (tallish ? .2 : .26), colW = (cw - labW) / 2, colX = [pad + labW, pad + labW + colW], cols = [labW - 30 * u, colW - 36 * u, colW - 36 * u];
-    const pics = [0, 1].map(i => img(items[i])), names = [o.a, o.b].map(s => { const one = fitTitle(c, s || '', colW - 60 * u, 1, 34 * u, 26 * u, 800); return one.lines.join(' ').endsWith('…') ? fitTitle(c, s, colW - 60 * u, 2, 34 * u, 18 * u, 800) : one; });
+    const pics = [0, 1].map(i => img(items[i])), names = [o.a || 'Phone A', o.b || 'Phone B'].map(s => { const one = fitTitle(c, s || '', colW - 60 * u, 1, 34 * u, 26 * u, 800); return one.lines.join(' ').endsWith('…') ? fitTitle(c, s, colW - 60 * u, 2, 34 * u, 18 * u, 800) : one; });
     const nameH = Math.max(64 * u, ...names.map(n => n.lines.length * n.fs * 1.1 + 24 * u)), picW = colW * (tallish ? .94 : .76);
     // no taller than the photos need at full width, so nothing is wasted above the specs
     let imgH = pics.some(Boolean) ? Math.min(room2 * .4, 360 * u, 12 * u + Math.max(...pics.map(s => s ? picW * s.height / s.width : 0))) : 0, L;
@@ -1004,9 +1010,21 @@ const S = { tool: TOOLS.some(t => t.id === saved.tool) ? saved.tool : 'featured'
 for (const t of TOOLS) { S.opt[t.id] = Object.assign(JSON.parse(JSON.stringify(t.def)), (saved.opt || {})[t.id]); S.items[t.id] = []; S.sel[t.id] = 0; }
 // 1600 × 900 became the default on 2026-12-28: move tools still on the old 1920 × 1080 default once
 if (!(saved.v >= 2)) for (const id of ['compare', 'specs', 'review']) if (S.opt[id].canvas === 'featured') S.opt[id].canvas = 'wide';
+// 2026-12-31: the cards open empty. Clear old examples from saved settings, but only where nobody had changed them
+if (!(saved.v >= 3)) {
+  const p = S.opt.specs, w = S.opt.review, d = S.opt.deal, was = Object.entries(OLD_SPECS);
+  for (const [side, name] of [['a', 'Galaxy S26 Ultra'], ['b', 'Pixel 11 Pro']]) {
+    if (!was.every(([k, v]) => (p.specs?.[k]?.[side] || '') === v[side])) continue;
+    for (const [k] of was) { p.specs[k][side] = ''; p.specs[k].win = ''; } if (p[side] === name) p[side] = '';
+  }
+  const old = { verdict: 'The most complete Android phone you can buy, as long as the price doesn\u2019t scare you off.', pros: 'Excellent 200MP main camera\nBright, smooth 6.9-inch display\nSeven years of updates\nBuilt-in S Pen', cons: 'Very expensive\n45W charging is slow for the price\nHeavy and tall' };
+  if (Object.keys(old).every(k => w[k] === old[k])) { w.verdict = w.pros = w.cons = ''; if (w.score === 9) w.score = 0; w.ec = false; if (w.product === 'Galaxy S26 Ultra') w.product = ''; }
+  if (d.model === 'Galaxy A57' && d.price === '349.99' && d.was === '449.99') { d.brand = d.model = d.price = d.was = ''; }
+  if (S.names.featured === 'Galaxy-S26-Ultra') delete S.names.featured;
+}
 const tool = () => T(S.tool), O = () => S.opt[S.tool], items = () => S.items[S.tool], cur = () => items()[S.sel[S.tool]];
 function view() { const t = tool(); if (!t.pan || !items().length) return null; return vOf(cur(), O(), t.id); }
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ v: 2, tool: S.tool, opt: S.opt, names: S.names, fmts: S.fmts, targets: S.targets, presets: S.presets, drive: S.drive })); } catch (e) {} };
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ v: 3, tool: S.tool, opt: S.opt, names: S.names, fmts: S.fmts, targets: S.targets, presets: S.presets, drive: S.drive })); } catch (e) {} };
 
 const hist = {}, fut = {};
 const snap = () => JSON.stringify({ o: O(), v: items().map(i => [i.z, i.px, i.py, i.label, !!i.man]) });
@@ -1081,7 +1099,7 @@ function renderAll() { renderTools(); renderPanel(); renderStrip(); renderEmpty(
 
 /* ---------- names, jobs and encoding ---------- */
 const slug = s => String(s).replace(/[\/\\:?%*|"'’<>#&,]/g, '').trim().split(/\s+/).filter(Boolean).join('-').replace(/^[.-]+|[.-]+$/g, '');
-function defaultBase() { const t = tool(), o = O(); if (t.id === 'deal') return slug(o.model || 'deal') + '-deal-social'; if (t.id === 'review') return slug(`${o.product || 'product'} review`) + '-scorecard'; if (t.id === 'specs') return slug(o.mode === 'vs' ? `${o.a} vs ${o.b}` : `${o.a} specs`) || 'specs'; return slug(t.defName) || 'image'; }
+function defaultBase() { const t = tool(), o = O(); if (t.id === 'deal') return slug(o.model || 'deal') + '-deal-social'; if (t.id === 'review') return slug(`${o.product || 'product'} review`) + '-scorecard'; if (t.id === 'specs') return slug(autoTitle('specs', o)) || 'specs'; return slug(t.defName) || t.base || 'image'; }
 function baseName() { return slug($('#fname').value.trim()) || defaultBase(); }
 /* logo goes to the main tools page; photos are not kept, so ask for a second click if any are loaded */
 {
@@ -1343,9 +1361,10 @@ $('#insp').addEventListener('input', e => {
   const before = !!(o.txt || o.tag);
   o[k] = el.type === 'range' || el.type === 'number' ? +el.value : el.value;
   if (el.type === 'range') { const lab = $('#v-' + k); if (lab) lab.textContent = el.value + (el.dataset.u || ''); }
-  if (S.tool === 'deal' && (k === 'price' || k === 'was')) { const h = $('#savehint'), s = +o.was - +o.price; if (h) h.textContent = s > 0 ? `Saves ${money(s, o.cur)}, ${Math.round(s / o.was * 100)}% off.` : 'The deal price should be lower than the original.'; }
+  if (S.tool === 'deal' && (k === 'price' || k === 'was')) { const h = $('#savehint'); if (h) h.textContent = saveHint(o); }
   if ((k === 'txt' || k === 'tag') && before !== !!(o.txt || o.tag)) renderPanel();
-  if (['model', 'a', 'b', 'mode'].includes(k)) { $('#fname').placeholder = defaultBase(); outName(); }
+  if (['a', 'b', 'product'].includes(k)) { const ti = $('#insp [data-k=title]'); if (ti) ti.placeholder = autoTitle(S.tool, o); }
+  if (['model', 'a', 'b', 'product'].includes(k)) { $('#fname').placeholder = defaultBase(); outName(); }
   persist(); draw();
 });
 $('#insp').addEventListener('change', e => { if (e.target.dataset.color) renderPanel(); });
