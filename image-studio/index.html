@@ -421,7 +421,7 @@ function vOf(it, o, toolId) {
   return it;
 }
 
-const CORNER = ['ec', 'ces', 'cesaward'];   // featured badges that sit top right
+const CES = ['ces', 'cesaward'];
 const TOOLS = [
 {
   id: 'featured', name: 'Featured', title: 'Featured image',
@@ -430,13 +430,14 @@ const TOOLS = [
   empty: ['Drop photos for featured images', 'Add one or many. Each comes out 1600 × 900 with the AH mark, unless you pick another size.'],
   def: { canvas: 'wide', cw: 1600, ch: 900, badge: 'ah', ...TEXT_DEF },
   size: o => presetSize(o.canvas, o),
-  panel: o => sec('Size', sizeCards('canvas', PRESETS) + customSize(o, 'canvas')) + sec('Badge', seg('badge', [['ah', 'AH logo'], ['ec', 'Editors’ Choice'], ['ces', 'CES'], ['cesaward', 'CES Awards'], ['leak', 'Leak'], ['none', 'None']]).replace('class="seg"', 'class="seg three"') + `<div class="hint">${CORNER.includes(o.badge) ? 'Top right, sized to match the image.' : o.badge === 'ah' ? 'Bottom right, sized to match the image.' : o.badge === 'leak' ? 'AH logo in the center, 20% of the width at 25% opacity.' : 'No mark.'}</div>`) + textSec(o) + cropSec(),
+  panel: o => sec('Size', sizeCards('canvas', PRESETS) + customSize(o, 'canvas')) + sec('Badge', seg('badge', [['ah', 'AH logo'], ['ec', 'Editors’ Choice'], ['ces', 'CES'], ['cesaward', 'CES Awards'], ['leak', 'Leak'], ['none', 'None']]).replace('class="seg"', 'class="seg three"') + `<div class="hint">${o.badge === 'ec' ? 'Top right, sized to match the image.' : o.badge === 'ah' || CES.includes(o.badge) ? 'Bottom right, sized to match the image.' : o.badge === 'leak' ? 'AH logo in the center, 20% of the width at 25% opacity.' : 'No mark.'}</div>`) + textSec(o) + cropSec(),
   draw(c, W, H, o, items, it) {
     c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); cover(c, it, 0, 0, W, H, vOf(it, o, 'featured'));
     overlay(c, W, H, o);
     if (o.badge === 'ah') mark(c, W, H, 'icon', 8, 160 / 19.2, 100, W * 40 / 1920);
     if (o.badge === 'leak') leakMark(c, W, H);
-    if (CORNER.includes(o.badge)) mark(c, W, H, o.badge, 2, o.badge !== 'ec' && W < H * 1.2 ? 17 : 200 / 19.2, 100, W * 40 / 1920);   // CES badges carry small text, so they grow on square and tall images
+    if (o.badge === 'ec') mark(c, W, H, 'ec', 2, 200 / 19.2, 100, W * 40 / 1920);
+    if (CES.includes(o.badge)) mark(c, W, H, o.badge, 8, W < H * 1.2 ? 17.85 : 210 / 19.2, 100, W * 40 / 1920);   // small text, so larger on square and tall images
   },
   regions: (W, H, o, items, it) => [{ x: 0, y: 0, w: W, h: H, it, v: vOf(it, o, 'featured') }],
   samples: () => [asItem(samplePhoto(205), 'Sample photo'), asItem(samplePhoto(20, 1), 'Sample photo 2')]
