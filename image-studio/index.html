@@ -1037,15 +1037,17 @@ let snapT = 0;
 let bin = null;
 function clearAll() {
   const id = S.tool, n = items().length; if (!n) return;
-  bin = { id, items: S.items[id], sel: S.sel[id], hist: hist[id], fut: fut[id] };
+  bin = { id, items: S.items[id], sel: S.sel[id], hist: hist[id], fut: fut[id], name: S.names[id] };
+  delete S.names[id];
   S.items[id] = []; S.sel[id] = 0; hist[id] = []; fut[id] = []; snapT = 0;   // old steps hold the old photos' crops
-  renderAll(); $('#add')?.focus();
+  renderAll(); persist(); $('#add')?.focus();
   toast(`Cleared ${n} photo${n > 1 ? 's' : ''}.`, unclear);
 }
 function unclear() {
   if (!bin) return; const b = bin; bin = null;
   S.items[b.id] = b.items; S.sel[b.id] = b.sel; hist[b.id] = b.hist; fut[b.id] = b.fut; snapT = 0;
-  $('#toast').classList.remove('on', 'act'); renderAll();
+  if (b.name != null) S.names[b.id] = b.name;
+  $('#toast').classList.remove('on', 'act'); renderAll(); persist();
 }
 function remember() {
   if (bin) { bin = null; if ($('#toast').classList.contains('act')) $('#toast').classList.remove('on', 'act'); }
@@ -1098,7 +1100,7 @@ function renderStrip() {
     + (canAdd ? `<button class="add" id="add" aria-label="Add images"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>` : '')
     + (its.length > 1 ? `<div class="order"><button class="icon-btn" data-move="-1" aria-label="Move selected earlier" ${sel === 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 6-6 6 6 6"/></svg></button><button class="icon-btn" data-move="1" aria-label="Move selected later" ${sel === its.length - 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg></button></div>` : '')
     + `<div class="note">${t.batch ? 'Each image is saved on its own, with its own crop.' : t.id === 'specs' ? 'Product photos are optional. On white works best.' : t.max ? `Up to ${t.max} image${t.max > 1 ? 's' : ''}. Paste works too.` : ''}</div>`;
-  $('#clear').hidden = its.length < 2;
+  $('#clear').hidden = !its.length;
 }
 function renderEmpty() {
   const t = tool();
